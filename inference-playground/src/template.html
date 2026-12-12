@@ -273,14 +273,14 @@ function barChart(svg, groups, { w = 520, h = 230, fmtV = (v) => fmt(v, 0), yTit
     g.bars.forEach((b, j) => {
       const bx = x0 + j * bw, bh = Math.max(0, y(0) - y(b.v || 0));
       body += `<rect x="${bx + 1}" y="${y(b.v || 0)}" width="${bw - 2}" height="${bh}" rx="3" fill="${b.color}"><title>${g.label} ${b.name || ''}: ${fmtV(b.v)}</title></rect>`;
-      if (b.v != null) body += `<text x="${bx + bw / 2}" y="${y(b.v) - 4}" text-anchor="middle" class="lbl-strong" style="font-size:10px">${fmtV(b.v)}</text>`;
+      if (b.v != null) body += `<text x="${bx + bw / 2}" y="${Math.max(m.t + 2, y(b.v) - 4)}" text-anchor="middle" class="lbl-strong lbl-halo" style="font-size:10px">${fmtV(b.v)}</text>`;
     });
     body += `<text x="${cx}" y="${h - 14}" text-anchor="middle">${g.label}</text>`;
   });
   if (yTitle) body += `<text x="4" y="10">${yTitle}</text>`;
   svg.innerHTML = body; svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
 }
-function lineChart(svg, series, { w = 900, h = 340, xlog = false, ylog = false, xticks, yfmt = (v) => fmt(v, 0), xfmt = (v) => fmt(v, 0), xTitle = '', yTitle = '', extra = '', xr, yr } = {}) {
+function lineChart(svg, series, { w = 900, h = 340, xlog = false, ylog = false, xticks, yfmt = (v) => fmt(v, 0), xfmt = (v) => fmt(v, 0), xTitle = '', yTitle = '', extra = '', overlay = '', xr, yr } = {}) {
   const m = { l: 56, r: 118, t: 16, b: 40 }, all = series.flatMap((s) => s.pts);
   const xs = all.map((p) => p[0]), ys = all.map((p) => p[1]).filter((v) => v > 0 || !ylog);
   const x0 = xr ? xr[0] : Math.min(...xs), x1 = xr ? xr[1] : Math.max(...xs);
@@ -298,9 +298,10 @@ function lineChart(svg, series, { w = 900, h = 340, xlog = false, ylog = false, 
     b += `<path d="${d}" fill="none" stroke="${s.color}" stroke-width="${s.width || 2.4}" ${s.dash ? `stroke-dasharray="${s.dash}"` : ''} stroke-linejoin="round" stroke-linecap="round"/>`;
     if (!s.nodots) s.pts.forEach((p) => { b += `<circle cx="${sx(p[0])}" cy="${sy(p[1])}" r="3.6" fill="${s.color}"><title>${s.name}: x=${xfmt(p[0])}, y=${yfmt(p[1])}</title></circle>`; });
   });
+  b += overlay ? overlay({ sx, sy, m, w, h }) : '';
   const ends = series.filter((s) => s.name && s.pts.length).map((s) => { const l = s.pts[s.pts.length - 1]; return { s, x: sx(l[0]) + 8, y: sy(l[1]) + 4 }; }).sort((a, c) => a.y - c.y);
   for (let i = 1; i < ends.length; i++) if (ends[i].y - ends[i - 1].y < 14) ends[i].y = ends[i - 1].y + 14;
-  ends.forEach((e) => { b += `<text x="${e.x}" y="${e.y}" style="fill:${e.s.color};font-weight:600">${e.s.name}</text>`; });
+  ends.forEach((e) => { b += `<text x="${e.x}" y="${e.y}" class="lbl-halo" style="fill:${e.s.color};font-weight:600">${e.s.name}</text>`; });
   svg.innerHTML = b; svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
 }
 
@@ -591,9 +592,20 @@ function drawRoof() {
     yfmt: (v) => fmt(v, 0), xr: [1, 512],
     extra: ({ sx, m, w, h }) => {
       let s = '';
-      if (c.maxSeq >= 1 && c.maxSeq < 512) s += `<rect x="${sx(c.maxSeq)}" y="${m.t}" width="${w - m.r - sx(c.maxSeq)}" height="${h - m.b - m.t}" fill="var(--bad)" opacity=".1"/><line x1="${sx(c.maxSeq)}" x2="${sx(c.maxSeq)}" y1="${m.t}" y2="${h - m.b}" stroke="var(--bad)" stroke-dasharray="4 4"/><text x="${sx(c.maxSeq) + 5}" y="${m.t + 12}" style="fill:var(--bad)">out of memory</text>`;
-      if (c.maxSeq < 1) s += `<rect x="${m.l}" y="${m.t}" width="${w - m.r - m.l}" height="${h - m.b - m.t}" fill="var(--bad)" opacity=".1"/><text x="${m.l + 10}" y="${m.t + 18}" style="fill:var(--bad);font-weight:600">not even one request fits at this context</text>`;
-      s += `<line x1="${sx(Math.min(512, c.B))}" x2="${sx(Math.min(512, c.B))}" y1="${m.t}" y2="${h - m.b}" stroke="var(--ink)" stroke-width="1.2" opacity=".6"/><text x="${sx(Math.min(512, c.B)) + 5}" y="${h - m.b - 6}" class="lbl-strong">you are here</text>`;
+      if (c.maxSeq >= 1 && c.maxSeq < 512) s += `<rect x="${sx(c.maxSeq)}" y="${m.t}" width="${w - m.r - sx(c.maxSeq)}" height="${h - m.b - m.t}" fill="var(--bad)" opacity=".1"/><line x1="${sx(c.maxSeq)}" x2="${sx(c.maxSeq)}" y1="${m.t}" y2="${h - m.b}" stroke="var(--bad)" stroke-dasharray="4 4"/>`;
+      if (c.maxSeq < 1) s += `<rect x="${m.l}" y="${m.t}" width="${w - m.r - m.l}" height="${h - m.b - m.t}" fill="var(--bad)" opacity=".1"/>`;
+      s += `<line x1="${sx(Math.min(512, c.B))}" x2="${sx(Math.min(512, c.B))}" y1="${m.t}" y2="${h - m.b}" stroke="var(--ink)" stroke-width="1.2" opacity=".6"/>`;
+      return s;
+    },
+    overlay: ({ sx, m, w, h }) => {
+      let s = '';
+      if (c.maxSeq >= 1 && c.maxSeq < 512) {
+        const ox = sx(c.maxSeq), flipO = ox > w - m.r - 92;
+        s += `<text x="${flipO ? ox - 5 : ox + 5}" y="${m.t + 12}" text-anchor="${flipO ? 'end' : 'start'}" class="lbl-halo" style="fill:var(--bad);font-weight:600">out of memory</text>`;
+      }
+      if (c.maxSeq < 1) s += `<text x="${m.l + 10}" y="${m.t + 18}" class="lbl-halo" style="fill:var(--bad);font-weight:600">not even one request fits at this context</text>`;
+      const bx = sx(Math.min(512, c.B)), flipB = bx > w - m.r - 85;
+      s += `<text x="${flipB ? bx - 5 : bx + 5}" y="${h - m.b - 6}" text-anchor="${flipB ? 'end' : 'start'}" class="lbl-strong lbl-halo">you are here</text>`;
       return s;
     },
   });
@@ -633,7 +645,8 @@ function drawXover() {
   lineChart($('mXover'), series, {
     w: 760, h: 250, xticks: [16, 64, 128, 256, 380, 440, 512], xr: [0, 530], yr: [34, 44],
     xTitle: 'new tokens generated', yTitle: 'decode throughput (tok/s)',
-    extra: ({ sx, m, h }) => `<line x1="${sx(x.crossover_probe)}" x2="${sx(x.crossover_probe)}" y1="${m.t}" y2="${h - m.b}" stroke="var(--ink)" stroke-dasharray="4 4" opacity=".6"/><text x="${sx(x.crossover_probe) - 6}" y="${m.t + 14}" text-anchor="end" class="lbl-strong">crossover ~${fmt(x.crossover_probe, 0)}–${fmt(x.crossover_fit, 0)} tok</text>`,
+    extra: ({ sx, m, h }) => `<line x1="${sx(x.crossover_probe)}" x2="${sx(x.crossover_probe)}" y1="${m.t}" y2="${h - m.b}" stroke="var(--ink)" stroke-dasharray="4 4" opacity=".6"/>`,
+    overlay: ({ sx, m }) => `<text x="${sx(x.crossover_probe) - 6}" y="${m.t + 14}" text-anchor="end" class="lbl-strong lbl-halo">crossover ~${fmt(x.crossover_probe, 0)}–${fmt(x.crossover_fit, 0)} tok</text>`,
   });
   $('xoverNote').innerHTML = `At batch 1, eager cached decoding runs at <b>${x.eager_tok_s} tok/s</b> (<b>${x.eager_pct_ceiling}%</b> of the measured T4 ceiling) while naive recomputing stays faster up to ~<b>${fmt(x.crossover_probe, 0)}–${fmt(x.crossover_fit, 0)}</b> tokens. Removing Python/launch overhead with <span class="mono">torch.compile</span> lifts batch-1 cached decode <b>${x.compiled_vs_eager_x}x</b> to <b>${x.compiled_tok_s} tok/s</b> (<b>${x.compiled_pct_ceiling}%</b> of ceiling).`;
 }

@@ -328,12 +328,13 @@ function drawSweep() {
   [0.2, 0.4, 0.6, 0.8, 1.0].forEach((v) => { b += `<line class="grid-l" x1="${m.l}" x2="${w - m.r}" y1="${sy(v)}" y2="${sy(v)}"/><text x="${m.l - 6}" y="${sy(v) + 4}" text-anchor="end">${v.toFixed(1)}</text>`; });
   [0, 0.25, 0.5, 0.75, 1].forEach((a) => { b += `<text x="${sx(a)}" y="${h - m.b + 16}" text-anchor="middle">${a}</text>`; });
   const start = Math.sqrt(0.3);
-  b += `<line x1="${m.l}" x2="${w - m.r}" y1="${sy(start)}" y2="${sy(start)}" stroke="var(--muted)" stroke-dasharray="5 4"/><text x="${w - m.r}" y="${sy(start) - 5}" text-anchor="end">error before any learning (0.548)</text>`;
+  b += `<line x1="${m.l}" x2="${w - m.r}" y1="${sy(start)}" y2="${sy(start)}" stroke="var(--muted)" stroke-dasharray="5 4"/>`;
   b += `<line class="axis" x1="${m.l}" x2="${w - m.r}" y1="${h - m.b}" y2="${h - m.b}"/><text x="${(m.l + w - m.r) / 2}" y="${h - 6}" text-anchor="middle">step size alpha</text><text x="4" y="10">RMS error after 10 episodes</text>`;
   res.forEach((row, i) => {
     const c = colorMix(i / (LAMS.length - 1));
     b += `<path d="${row.map((v, j) => `${j ? 'L' : 'M'}${sx(ALPHAS[j]).toFixed(1)},${sy(v).toFixed(1)}`).join(' ')}" fill="none" style="stroke:${c}" stroke-width="2.4" stroke-linejoin="round"/>`;
   });
+  b += `<text x="${w - m.r - 2}" y="${(sy(start) + 13).toFixed(1)}" text-anchor="end" class="lbl-halo">error before any learning (0.548)</text>`;
   $('c2a').innerHTML = b;
   $('lg2').innerHTML = LAMS.map((l, i) => `<span><i class="line" style="background:${colorMix(i / (LAMS.length - 1))}"></i>&lambda; = ${l}</span>`).join('');
   // best per lambda
