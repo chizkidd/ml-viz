@@ -773,9 +773,6 @@ function groupedBarChart(svg, groups, { w = 680, h = 250, fmtV = (v) => fmt(v, 2
   body += `<line class="axis" x1="${m.l}" x2="${w - m.r}" y1="${y(0)}" y2="${y(0)}"/>`;
   if (refLine != null) {
     body += `<line x1="${m.l}" x2="${w - m.r}" y1="${y(refLine.y)}" y2="${y(refLine.y)}" stroke="${refLine.color || 'var(--c-a)'}" stroke-dasharray="5 4" stroke-width="1.5"/>`;
-    if (refLine.label) {
-      body += `<text x="${w - m.r}" y="${y(refLine.y) - 5}" text-anchor="end" style="fill:${refLine.color || 'var(--c-a)'};font-weight:600">${esc(refLine.label)}</text>`;
-    }
   }
   groups.forEach((g, i) => {
     const cx = m.l + gw * (i + 0.5);
@@ -789,11 +786,19 @@ function groupedBarChart(svg, groups, { w = 680, h = 250, fmtV = (v) => fmt(v, 2
       const tip = b.tip || `${g.label} — ${b.name}: ${fmtV(val)}`;
       body += `<rect x="${bx + 1.5}" y="${y(val)}" width="${Math.max(4, bw - 3)}" height="${bh}" rx="3" fill="${fill}"${stroke} tabindex="0"><title>${esc(tip)}</title></rect>`;
       if (b.v != null) {
-        body += `<text x="${bx + bw / 2}" y="${Math.max(m.t - 4, y(val) - 4)}" text-anchor="middle" class="lbl-strong" style="font-size:10px">${esc(fmtV(val))}</text>`;
+        body += `<text x="${bx + bw / 2}" y="${Math.max(m.t - 4, y(val) - 4)}" text-anchor="middle" class="lbl-strong lbl-halo" style="font-size:10px">${esc(fmtV(val))}</text>`;
       }
     });
     body += `<text x="${cx}" y="${h - 14}" text-anchor="middle" class="lbl-strong">${esc(g.label)}</text>`;
   });
+  if (refLine != null && refLine.label) {
+    // Place refLine label in top-right header if bars on the right half cross or sit near the refLine
+    const ry = y(refLine.y);
+    const rightBarsNear = groups.slice(Math.floor(groups.length / 2)).some((g) => g.bars.some((b) => b.v != null && y(b.v) <= ry + 14));
+    const lblY = rightBarsNear ? 12 : Math.max(m.t + 10, ry - 5);
+    const prefix = rightBarsNear ? '--- ' : '';
+    body += `<text x="${w - m.r}" y="${lblY.toFixed(1)}" text-anchor="end" class="lbl-halo" style="fill:${refLine.color || 'var(--c-a)'};font-weight:600">${esc(prefix + refLine.label)}</text>`;
+  }
   if (yTitle) {
     body += `<text x="${m.l}" y="12" style="font-weight:600">${esc(yTitle)}</text>`;
   }
@@ -802,13 +807,13 @@ function groupedBarChart(svg, groups, { w = 680, h = 250, fmtV = (v) => fmt(v, 2
 }
 
 function lineChart(svg, series, { w = 520, h = 240, xVals = null, xMin = null, xMax = null, yMin = 0, yMax = null, xLabel = '', yLabel = '', xFmt = (v) => String(v), yFmt = (v) => fmt(v, 1) + '×', refLine = null, markers = [] } = {}) {
-  const m = { l: 48, r: 18, t: 20, b: 38 };
+  const m = { l: 48, r: 18, t: 24, b: 38 };
   const allX = xVals || series.flatMap((s) => s.pts.map((p) => p.x));
   const allY = series.flatMap((s) => s.pts.map((p) => p.y));
   if (refLine != null) allY.push(refLine.y);
   const loX = xMin != null ? xMin : Math.min(...allX);
   const hiX = xMax != null ? xMax : Math.max(...allX);
-  const hiY = yMax != null ? yMax : Math.max(1.2, ...allY) * 1.12;
+  const hiY = yMax != null ? yMax : Math.max(1.2, ...allY) * 1.15;
   const x = linScale(loX, hiX, m.l, w - m.r);
   const y = linScale(yMin, hiY, h - m.b, m.t);
 
@@ -827,9 +832,6 @@ function lineChart(svg, series, { w = 520, h = 240, xVals = null, xMin = null, x
 
   if (refLine != null) {
     body += `<line x1="${m.l}" x2="${w - m.r}" y1="${y(refLine.y)}" y2="${y(refLine.y)}" stroke="${refLine.color || 'var(--c-a)'}" stroke-dasharray="5 4" stroke-width="1.5"/>`;
-    if (refLine.label) {
-      body += `<text x="${w - m.r}" y="${y(refLine.y) - 5}" text-anchor="end" style="fill:${refLine.color || 'var(--c-a)'};font-weight:600">${esc(refLine.label)}</text>`;
-    }
   }
 
   series.forEach((s) => {
@@ -845,6 +847,34 @@ function lineChart(svg, series, { w = 520, h = 240, xVals = null, xMin = null, x
     }
   });
 
+  // Draw reference line label on top of series with smart clearance
+  if (refLine != null && refLine.label) {
+    const ry = y(refLine.y);
+    const align = refLine.align || 'right';
+    const xPos = align === 'left' ? m.l + 6 : w - m.r - 2;
+    const anchor = align === 'left' ? 'start' : 'end';
+    let pos = refLine.pos || 'auto';
+    if (pos === 'auto') {
+      const midX = (loX + hiX) / 2;
+      const nearPts = series.flatMap((s) => s.pts).filter((p) => (align === 'left' ? p.x <= midX : p.x >= midX));
+      const crowdAbove = nearPts.some((p) => { const py = y(p.y); return py <= ry + 2 && py >= ry - 20; });
+      const crowdBelow = nearPts.some((p) => { const py = y(p.y); return py >= ry - 2 && py <= ry + 20; });
+      const roomBelow = ry + 13 <= h - m.b - 2;
+      if (crowdAbove && !crowdBelow && roomBelow) pos = 'below';
+      else if (crowdBelow && !crowdAbove) pos = 'above';
+      else if (crowdAbove && !roomBelow) pos = 'header';
+      else pos = (crowdAbove && roomBelow) ? 'below' : 'above';
+    }
+    if (pos === 'header') {
+      body += `<text x="${w - m.r - 2}" y="12" text-anchor="end" class="lbl-halo" style="fill:${refLine.color || 'var(--c-a)'};font-weight:600">${esc('--- ' + refLine.label)}</text>`;
+    } else {
+      const ly = pos === 'below' ? Math.min(h - m.b - 3, ry + 13) : Math.max(m.t + 10, ry - 5);
+      body += `<text x="${xPos.toFixed(1)}" y="${ly.toFixed(1)}" text-anchor="${anchor}" class="lbl-halo" style="fill:${refLine.color || 'var(--c-a)'};font-weight:600">${esc(refLine.label)}</text>`;
+    }
+  }
+
+  // Draw markers (lines & dots first, then de-overlapped labels on top)
+  const placedLabels = [];
   markers.forEach((mk) => {
     const mx = x(mk.x), my = y(mk.y);
     if (mk.vline) {
@@ -852,9 +882,19 @@ function lineChart(svg, series, { w = 520, h = 240, xVals = null, xMin = null, x
     }
     body += `<circle cx="${mx.toFixed(1)}" cy="${my.toFixed(1)}" r="${mk.r || 6}" fill="${mk.color}" stroke="var(--surface)" stroke-width="2" tabindex="0"><title>${esc(mk.tip || mk.label || '')}</title></circle>`;
     if (mk.label) {
-      const anchor = mx > w - 110 ? 'end' : 'start';
-      const dx = anchor === 'end' ? -9 : 9;
-      body += `<text x="${(mx + dx).toFixed(1)}" y="${Math.max(m.t + 10, my - 7).toFixed(1)}" text-anchor="${anchor}" class="lbl-strong" style="fill:${mk.color}">${esc(mk.label)}</text>`;
+      const anchor = mk.anchor || (mx > w - 120 ? 'end' : 'start');
+      const dx = anchor === 'end' ? -9 : (anchor === 'middle' ? 0 : 9);
+      let ly = mk.pos === 'below'
+        ? Math.min(h - m.b - 4, my + 15)
+        : Math.max(m.t + 10, my - 8);
+      for (let i = 0; i < placedLabels.length; i++) {
+        const pl = placedLabels[i];
+        if (Math.abs(mx - pl.mx) < 110 && Math.abs(ly - pl.ly) < 14) {
+          ly = ly >= pl.ly ? Math.min(h - m.b - 4, pl.ly + 15) : Math.max(m.t + 10, pl.ly - 15);
+        }
+      }
+      placedLabels.push({ mx, ly });
+      body += `<text x="${(mx + dx).toFixed(1)}" y="${ly.toFixed(1)}" text-anchor="${anchor}" class="lbl-strong lbl-halo" style="fill:${mk.color}">${esc(mk.label)}</text>`;
     }
   });
 
@@ -1071,7 +1111,7 @@ function renderVerifyCost() {
     yLabel: 'Step latency relative to 1-token decode (v)',
     xFmt: (v) => String(v),
     yFmt: (v) => fmt(v, 2) + '×',
-    refLine: { y: 1.0, label: '1.0× (free extra tokens)', color: 'var(--muted)' }
+    refLine: { y: 1.0, label: '1.0× (free extra tokens)', color: 'var(--muted)', pos: 'below' }
   });
 
   $('mVerifyLegend').innerHTML = batches
@@ -1207,7 +1247,7 @@ function renderLaw() {
     { x: alpha, y: spd, color: spd >= 1 ? 'var(--c-b)' : 'var(--bad)', r: 6.5, vline: true, label: `α=${fmt(alpha, 2)} (${fmt(spd, 2)}×)`, tip: `Current α = ${fmt(alpha, 2)}: ${fmt(spd, 2)}×` }
   ];
   if (alphaMin != null && alphaMin > 0 && alphaMin < 1) {
-    aMarkers.push({ x: alphaMin, y: 1.0, color: 'var(--c-a)', r: 4.5, label: `α_min=${fmt(alphaMin, 2)}`, tip: `Break-even α = ${fmt(alphaMin, 2)}` });
+    aMarkers.push({ x: alphaMin, y: 1.0, color: 'var(--c-a)', r: 4.5, pos: 'below', anchor: alphaMin > 0.78 ? 'end' : 'start', label: `α_min=${fmt(alphaMin, 2)}`, tip: `Break-even α = ${fmt(alphaMin, 2)}` });
   }
 
   lineChart($('lawVsAlpha'), [
@@ -1221,7 +1261,7 @@ function renderLaw() {
     xLabel: 'Per-token acceptance rate α',
     yLabel: 'Speedup vs plain decode',
     xFmt: (v2) => fmt(v2, 1),
-    refLine: { y: 1.0, label: '1.0× break-even', color: 'var(--c-a)' },
+    refLine: { y: 1.0, label: '1.0× break-even', color: 'var(--c-a)', align: 'left', pos: 'above' },
     markers: aMarkers
   });
 }

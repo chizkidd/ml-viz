@@ -348,7 +348,8 @@ function drawTraffic() {
   xs.forEach((n) => { b += `<text x="${sx(n)}" y="${h - m.b + 16}" text-anchor="middle">${n >= 1024 ? n / 1024 + 'K' : n}</text>`; });
   b += `<line class="axis" x1="${m.l}" x2="${w - m.r}" y1="${h - m.b}" y2="${h - m.b}"/><text x="${(m.l + w - m.r) / 2}" y="${h - 4}" text-anchor="middle">sequence length N</text><text x="4" y="11">main-memory traffic per head</text>`;
   [[sA, 'var(--c-a)'], [sB, 'var(--c-b)']].forEach(([s, c]) => { b += `<path d="${s.map((p, i) => `${i ? 'L' : 'M'}${sx(p[0]).toFixed(1)},${sy(p[1]).toFixed(1)}`).join(' ')}" fill="none" stroke="${c}" stroke-width="2.6"/>`; s.forEach((p) => { b += `<circle cx="${sx(p[0])}" cy="${sy(p[1])}" r="3" fill="${c}"/>`; }); });
-  b += `<line x1="${sx(N)}" x2="${sx(N)}" y1="${m.t}" y2="${h - m.b}" stroke="var(--ink)" opacity=".5"/><text x="${sx(N) + 5}" y="${m.t + 12}" class="lbl-strong">N = ${fmt(N, 0)}</text>`;
+  const nx = sx(N), flipN = nx > w - m.r - 95;
+  b += `<line x1="${nx}" x2="${nx}" y1="${m.t}" y2="${h - m.b}" stroke="var(--ink)" opacity=".5"/><text x="${flipN ? nx - 6 : nx + 5}" y="${m.t + 12}" text-anchor="${flipN ? 'end' : 'start'}" class="lbl-strong lbl-halo">N = ${fmt(N, 0)}</text>`;
   $('tChart').innerHTML = b; $('tChart').setAttribute('viewBox', `0 0 ${w} ${h}`);
   $('tNote').innerHTML = `Naive traffic grows with N squared because the score matrix is written and read several times. FlashAttention still scales with N squared, but with a much smaller constant: roughly N squared times d squared divided by the on-chip memory size. At N = ${fmt(N, 0)} the full score matrix alone would be <b>${gb(r.Smat)}</b> per head in 16-bit, which tiling never creates. This is an I/O model: real kernels add overheads, so treat the ratio as the shape of the effect, not a speedup you will see on a stopwatch.`;
 }
