@@ -1,0 +1,345 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How Tone Marks Break Text</title>
+<meta name="description" content="Igbo and Yoruba letters can be stored in several ways that look the same. See how that breaks search, scoring and tokenizers, measured on real text.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="How Tone Marks Break Text — ml-viz">
+<meta property="og:description" content="One Igbo letter, four ways to store it. What that does to search, error rates and eight tokenizers.">
+<meta property="og:url" content="https://chizkidd.github.io/ml-viz/tone-marks-in-text/">
+<meta name="twitter:card" content="summary">
+<!--__THEME__-->
+<style>
+  .big { font-size: 5rem; line-height: 1.35; text-align: center; background: var(--surface-2); border-radius: 12px; }
+  .build { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 14px; align-items: start; }
+  @media (max-width: 640px) { .build { grid-template-columns: minmax(0, 1fr); } }
+  .way { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+  .way .g { font-size: 1.6rem; min-width: 1.6em; text-align: center; }
+  .way .n { font-size: .82rem; color: var(--muted); }
+  .cp { display: inline-flex; align-items: baseline; gap: 6px; border: 1px solid var(--line); border-radius: 8px; padding: 3px 8px; background: var(--surface-2); }
+  .cp b { font-size: 1.1rem; font-weight: 500; }
+  .cp span { font: 600 11px var(--mono); color: var(--muted); }
+  .cp.m { border-color: var(--c-a); }
+  .txt { width: 100%; font: 1.05rem var(--sans); padding: 9px 11px; border: 1px solid var(--line); border-radius: 9px; background: var(--surface); color: var(--ink); }
+  .line { font-size: 1.1rem; background: var(--surface-2); border-radius: 10px; padding: 10px 12px; overflow-wrap: anywhere; }
+  .toks { display: flex; flex-wrap: wrap; gap: 4px; }
+  .tk { border-radius: 6px; padding: 3px 7px; font-size: 1rem; white-space: pre; background: color-mix(in srgb, var(--c-c) 16%, var(--surface)); }
+  .tk:nth-child(even) { background: color-mix(in srgb, var(--c-b) 18%, var(--surface)); }
+  .tk.b { font: 600 .8rem/1.6 var(--mono); background: color-mix(in srgb, var(--c-a) 24%, var(--surface)); }
+  .tk.u { background: none; outline: 1px dashed var(--bad); color: var(--bad); }
+  .code { font: .84rem/1.6 var(--mono); background: var(--surface-2); padding: 10px 12px; border-radius: 10px; overflow-x: auto; margin: 0; }
+  td.low { color: var(--bad); font-weight: 700; }
+  ol.rules { margin: 8px 0 12px; padding-left: 1.3em; } ol.rules li { margin: 5px 0; }
+</style>
+<!--__UI__-->
+</head>
+<body>
+<div class="wrap">
+  <div class="topbar">
+    <a href="../">&larr; ml-viz</a>
+    <span class="sp"></span>
+    <button class="btn" id="themeBtn" type="button" aria-label="Toggle dark mode">Theme</button>
+  </div>
+  <h1>How Tone Marks Break Text</h1>
+  <p class="lede">In Igbo, a dot below makes a different letter and an accent marks tone. A computer can store the same marked letter in several ways that look identical on screen. This page shows how that breaks search, error rates and tokenizers, using real Igbo and Yoruba text.</p>
+
+  <div class="tabs" role="tablist" id="tabs">
+    <button class="tab" role="tab" aria-selected="true" data-p="p1">1. One letter, many codes</button>
+    <button class="tab" role="tab" aria-selected="false" data-p="p2">2. Same text, no match</button>
+    <button class="tab" role="tab" aria-selected="false" data-p="p3">3. Cut into tokens</button>
+    <button class="tab" role="tab" aria-selected="false" data-p="p4">4. Removing marks</button>
+  </div>
+
+  <section class="panel" id="p1">
+    <div class="card">
+      <h2>Build a letter <span class="badge simulated">computed live</span></h2>
+      <div class="small">Unicode gives many letters a code of their own, and also lets marks be added one at a time. Both are valid, and Unicode treats them as the same letter.</div>
+      <div class="controls" style="margin-top:12px">
+        <div class="ctl" style="min-width:auto"><label>Letter</label><div class="seg" id="lB"><button data-v="a" aria-pressed="false" type="button">a</button><button data-v="e" aria-pressed="false" type="button">e</button><button data-v="i" aria-pressed="false" type="button">i</button><button data-v="o" aria-pressed="true" type="button">o</button><button data-v="u" aria-pressed="false" type="button">u</button><button data-v="m" aria-pressed="false" type="button">m</button><button data-v="n" aria-pressed="false" type="button">n</button></div></div>
+        <div class="ctl" style="min-width:auto"><label>Dot below</label><div class="seg" id="lD"><button data-v="" aria-pressed="false" type="button">No</button><button data-v="1" aria-pressed="true" type="button">Yes</button></div></div>
+        <div class="ctl" style="min-width:auto"><label>Tone</label><div class="seg" id="lT"><button data-v="" aria-pressed="false" type="button">None</button><button data-v="1" aria-pressed="true" type="button">High</button><button data-v="0" aria-pressed="false" type="button">Low</button><button data-v="4" aria-pressed="false" type="button">Step</button></div></div>
+      </div>
+      <div class="build"><div class="big" id="lBig"></div><div id="lWays"></div></div>
+      <div class="callout" id="lNote" style="margin-top:12px"></div>
+    </div>
+    <div class="card">
+      <h2>Which letters have a code of their own? <span class="badge simulated">computed live</span></h2>
+      <div class="small">Codes needed for each letter in its shortest form. Anything above 1 can only be written by adding a mark to a letter.</div>
+      <div style="overflow-x:auto;margin-top:8px"><table class="t" id="lTable"></table></div>
+      <div class="callout" id="lTabNote" style="margin-top:10px"></div>
+    </div>
+    <div class="card">
+      <h2>Look inside your own text <span class="badge simulated">computed live</span></h2>
+      <div class="small">Type or paste anything. It stays in your browser.</div>
+      <input class="txt" id="tIn" type="text" maxlength="60" style="margin:10px 0" aria-label="Text to inspect" autocomplete="off" spellcheck="false">
+      <div class="controls"><div class="ctl" style="min-width:auto"><label>Convert to</label><div class="seg" id="tF"><button data-v="raw" aria-pressed="true" type="button">As typed</button><button data-v="nfc" aria-pressed="false" type="button">Composed (NFC)</button><button data-v="nfd" aria-pressed="false" type="button">Decomposed (NFD)</button></div></div></div>
+      <div class="toks" id="tOut"></div>
+      <div class="grid kpis" id="tK" style="margin-top:12px"></div>
+    </div>
+  </section>
+
+  <section class="panel" id="p2" hidden>
+    <div class="card">
+      <h2>A search that misses words you can see <span class="badge measured">measured</span></h2>
+      <div class="small">FLORES-200 is a public benchmark used to test translation. These are its 1,012 test sentences. The bars show words stored in more than one way, and how many uses a plain search for the composed form finds.</div>
+      <div class="controls" style="margin-top:12px"><div class="ctl" style="min-width:auto"><label>Language</label><div class="seg" id="sL"><button data-v="ibo" aria-pressed="true" type="button">Igbo</button><button data-v="yor" aria-pressed="false" type="button">Yoruba</button></div></div></div>
+      <div class="grid kpis" id="sK"></div>
+      <svg class="chart" id="sChart" style="margin-top:12px" role="img" aria-label="Uses of each word found and missed by a plain search"></svg>
+      <div class="legend"><span><i style="background:var(--c-b)"></i>found</span><span><i style="background:var(--c-a)"></i>missed, though it looks the same</span></div>
+      <div class="callout" id="sNote" style="margin-top:12px"></div>
+    </div>
+    <div class="card">
+      <h2>A perfect transcript with a bad score <span class="badge simulated">computed live</span></h2>
+      <div class="small">The second line is an exact copy of the first, stored in the other form. Character error rate counts the edits needed to turn one into the other, divided by the length of the first.</div>
+      <div class="controls" style="margin-top:12px">
+        <div class="ctl" style="min-width:min(360px,100%)"><label for="eC">Sentence from my recordings</label><select id="eC" style="max-width:100%"></select></div>
+        <div class="ctl" style="min-width:auto"><label>Before scoring</label><div class="seg" id="eN"><button data-v="0" aria-pressed="true" type="button">Do nothing</button><button data-v="1" aria-pressed="false" type="button">Convert both to NFC</button></div></div>
+      </div>
+      <div class="small">Correct text, composed</div><div class="line" id="eA"></div>
+      <div class="small" style="margin-top:8px">Perfect transcript, decomposed</div><div class="line" id="eB"></div>
+      <div class="grid kpis" id="eK" style="margin-top:12px"></div>
+      <div class="callout" id="eNote" style="margin-top:12px"></div>
+    </div>
+  </section>
+
+  <section class="panel" id="p3" hidden>
+    <div class="card">
+      <h2>What a language model receives <span class="badge measured">real tokenizer output</span></h2>
+      <div class="small">Models read tokens, not letters. Orange pieces are raw bytes: the tokenizer had to split a letter into parts. Dashed red pieces were replaced by &ldquo;unknown&rdquo;, so the model never sees them.</div>
+      <div class="controls" style="margin-top:12px">
+        <div class="ctl" style="min-width:min(300px,100%)"><label for="kC">Sentence</label><select id="kC" style="max-width:100%"></select></div>
+        <div class="ctl"><label for="kT">Tokenizer</label><select id="kT"></select></div>
+        <div class="ctl" style="min-width:auto"><label>Stored as</label><div class="seg" id="kF"><button data-v="nfc" aria-pressed="true" type="button">Composed</button><button data-v="nfd" aria-pressed="false" type="button">Decomposed</button><button data-v="notone" aria-pressed="false" type="button">No tone marks</button><button data-v="none" aria-pressed="false" type="button">No marks</button></div></div>
+      </div>
+      <div class="toks" id="kOut"></div>
+      <div class="callout" id="kNote" style="margin-top:12px"></div>
+    </div>
+    <div class="card">
+      <h2>Tokens needed for the same sentences <span class="badge measured">measured</span></h2>
+      <div class="small">Tokens for 1,012 sentences, divided by the tokens for their English versions. Higher means less text fits in the model, and more cost where tokens are billed.</div>
+      <div class="controls" style="margin-top:12px">
+        <div class="ctl" style="min-width:auto"><label>Language</label><div class="seg" id="cL"><button data-v="ibo" aria-pressed="true" type="button">Igbo</button><button data-v="yor" aria-pressed="false" type="button">Yoruba</button></div></div>
+        <div class="ctl" style="min-width:auto"><label>Compare composed with</label><div class="seg" id="cF"><button data-v="nfd" aria-pressed="true" type="button">Decomposed</button><button data-v="notone" aria-pressed="false" type="button">No tone marks</button><button data-v="none" aria-pressed="false" type="button">No marks</button></div></div>
+      </div>
+      <svg class="chart" id="cChart" role="img" aria-label="Tokens relative to English for each tokenizer"></svg>
+      <div class="legend"><span><i style="background:var(--c-c)"></i>composed</span><span><i style="background:var(--c-a)"></i><span id="cLeg"></span></span><span>dashed: same as English</span></div>
+      <div class="callout" id="cNote" style="margin-top:12px"></div>
+    </div>
+    <div class="card">
+      <h2>Do the marks survive? <span class="badge measured">measured</span></h2>
+      <div class="small">Share of tone marks and dots still there after turning the text into tokens and back.</div>
+      <div style="overflow-x:auto;margin-top:8px"><table class="t" id="vTable"></table></div>
+      <div class="callout" id="vNote" style="margin-top:12px"></div>
+    </div>
+  </section>
+
+  <section class="panel" id="p4" hidden>
+    <div class="card">
+      <h2>The tempting fix: remove them <span class="badge simulated">computed live</span></h2>
+      <div class="small">Many text-cleaning steps strip every accent. Try it on Igbo. The dot below is part of the letter, like the difference between o and u, so it should not go with the tone marks.</div>
+      <input class="txt" id="fIn" type="text" maxlength="120" style="margin:10px 0" aria-label="Text to clean" autocomplete="off" spellcheck="false">
+      <div class="controls"><div class="ctl" style="min-width:auto"><label>Remove</label><div class="seg" id="fM"><button data-v="keep" aria-pressed="false" type="button">Nothing</button><button data-v="tone" aria-pressed="false" type="button">Tone marks only</button><button data-v="all" aria-pressed="true" type="button">Tone marks and dots</button></div></div><button class="btn" id="fR" type="button">Reset text</button></div>
+      <div class="line" id="fOut"></div>
+      <div class="grid kpis" id="fK" style="margin-top:12px"></div>
+      <div class="callout" id="fNote" style="margin-top:12px"></div>
+    </div>
+    <div class="card">
+      <h2>Distinct words left <span class="badge measured">measured</span></h2>
+      <div class="small">Different spellings in the 1,012 benchmark sentences, ignoring capitals.</div>
+      <svg class="chart" id="wChart" role="img" aria-label="Distinct words before and after removing marks"></svg>
+      <div class="callout" id="wNote" style="margin-top:10px"></div>
+    </div>
+    <div class="card">
+      <h2>What to do instead</h2>
+      <ol class="rules">
+        <li><b>Convert everything to one form</b>, usually NFC, before you search, score, remove duplicates or train.</li>
+        <li><b>Convert both sides</b> when you compare. One side is not enough.</li>
+        <li><b>If you must drop tone, keep the dots.</b> Say so when you report a score.</li>
+        <li><b>Test your tokenizer.</b> Turn a marked sentence into tokens and back, and check that nothing went missing.</li>
+      </ol>
+      <pre class="code">import unicodedata as u
+
+def clean(text, drop_tone=False):
+    if drop_tone:   # grave, acute, macron; the dot below stays
+        text = "".join(c for c in u.normalize("NFD", text)
+                       if c not in "\u0300\u0301\u0304")
+    return u.normalize("NFC", text)</pre>
+    </div>
+  </section>
+<!--site:start-->
+  <nav class="next" aria-label="Learning path"><span class="where">Path: <b>Igbo speech and text</b>, 2 of 2</span> <a href="../igbo-tone-loss/">&larr; Igbo tone-loss explorer</a> <a href="../#paths">More paths</a></nav>
+  <section class="src" aria-labelledby="srcH">
+    <h2 id="srcH">Where this came from</h2>
+    <dl>
+      <dt>Data</dt><dd>The 1,012 test sentences of <a href="https://github.com/facebookresearch/flores/tree/main/flores200" target="_blank" rel="noopener">FLORES-200</a> in English, Igbo and Yoruba, and 14 transcripts from my Igbo and Yoruba recordings.</dd>
+      <dt>Tools</dt><dd>tiktoken 0.14.0, tokenizers 0.23.3 and sentencepiece 0.2.3, with each tokenizer pinned to an exact version. No GPU and no model runs.</dd>
+      <dt>Limits</dt><dd>Counts are exact for this text. Other text will give other numbers.</dd>
+      <dt>Check</dt><dd><a href="https://github.com/chizkidd/ml-viz/blob/main/tone-marks-in-text/extract_data.py" target="_blank" rel="noopener">The extraction script</a> lists the download and the versions. <a href="https://github.com/chizkidd/ml-viz/blob/main/tone-marks-in-text/tests/test_tone.js" target="_blank" rel="noopener">See the tests.</a></dd>
+    </dl>
+  </section>
+<!--site:end-->
+  <footer class="site">Unicode forms are defined in <a href="https://unicode.org/reports/tr15/" target="_blank" rel="noopener">Unicode Standard Annex 15</a>. Benchmark text: <a href="https://arxiv.org/abs/2207.04672" target="_blank" rel="noopener">FLORES-200</a>, NLLB Team, CC BY-SA 4.0; only counts and single words are shown. Sentences: <a href="https://huggingface.co/datasets/Chiz/omniASR-igbo-blindspots" target="_blank" rel="noopener">my own recordings</a>, CC BY 4.0.</footer>
+</div>
+<script>
+/*__SIM__*/
+</script>
+<script>
+const D = /*__DATA__*/;
+(function () {
+'use strict';
+const $ = (id) => document.getElementById(id), T = window.TT;
+const fmt = (x) => Number(x).toLocaleString('en-US');
+const pct = (x, d = 0) => (100 * x).toFixed(d) + '%';
+const esc = (s) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const kpi = (cls, v, l) => `<div class="kpi ${cls || ''}"><div class="v">${v}</div><div class="l">${l}</div></div>`;
+const plural = (n, w) => `${fmt(n)} ${w}${n === 1 ? '' : 's'}`;
+const LANG = { ibo: 'Igbo', yor: 'Yoruba' }, FORM = { nfc: 'composed', nfd: 'decomposed', notone: 'no tone marks', none: 'no marks' };
+if (window.mlViz) { window.mlViz.initTheme('themeBtn'); window.mlViz.initTabs({ slugs: { p1: 'codes', p2: 'matching', p3: 'tokens', p4: 'removing' } }); }
+function seg(id, set) {
+  $(id).querySelectorAll('button').forEach((b) => { b.onclick = () => { $(id).querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); set(b.dataset.v); }; });
+}
+const chip = (c) => `<span class="cp${c.mark ? ' m' : ''}" title="${esc(c.name)}"><b>${c.c === ' ' ? 'space' : esc(c.show)}</b><span>${c.hex}</span></span>`;
+
+/* ---------- 1. one letter, many codes ---------- */
+const L = { b: 'o', d: '1', t: '1' }, TONES = { 1: '\u0301', 0: '\u0300', 4: '\u0304' };
+function drawLetter() {
+  const marks = [...(L.d ? [T.DOT] : []), ...(L.t ? [TONES[L.t]] : [])], ways = T.spellings(L.b, marks), n = [...ways[0]].length;
+  $('lBig').textContent = ways[0];
+  $('lWays').innerHTML = ways.map((s) => {
+    const c = T.codes(s), tag = [s === T.nfc(s) ? 'composed (NFC)' : '', s === T.nfd(s) ? 'decomposed (NFD)' : ''].filter(Boolean).join(', ') || 'neither standard form';
+    return `<div class="way"><span class="g">${s}</span>${c.map(chip).join('')}<span class="n">${plural(T.bytes(s).length, 'byte')} &middot; ${tag}</span></div>`;
+  }).join('');
+  $('lNote').innerHTML = ways.length === 1 ? `Only one way to store <b>${ways[0]}</b>. Nothing can go wrong here.`
+    : `<b>${ways.length} ways to store ${ways[0]}</b>. They should look the same, but a program that compares them code by code says they are all different. ` +
+      (n > 1 ? `There is no single code for this letter, so even the composed form needs ${n} codes.` : `The composed form is a single code.`) + ' Converting text to NFC turns every one of them into the first.';
+}
+seg('lB', (v) => { L.b = v; drawLetter(); }); seg('lD', (v) => { L.d = v; drawLetter(); }); seg('lT', (v) => { L.t = v; drawLetter(); });
+(function () {
+  const rows = ['a', 'e', 'i', 'i\u0323', 'o', 'o\u0323', 'u', 'u\u0323', 'm', 'n'], cols = [['no tone', ''], ['high', '\u0301'], ['low', '\u0300'], ['step', '\u0304']];
+  const need = (s) => [...T.nfc(s)].length;
+  $('lTable').innerHTML = `<thead><tr><th>Letter</th>${cols.map((c) => `<th>${c[0]}</th>`).join('')}</tr></thead><tbody>` +
+    rows.map((r) => `<tr><td>${T.nfc(r)}</td>${cols.map((c) => { const k = need(r + c[1]); return `<td class="${k > 1 ? 'low' : ''}">${T.nfc(r + c[1])} &nbsp;${k}</td>`; }).join('')}</tr>`).join('') + '</tbody>';
+  const dotted = ['i\u0323', 'o\u0323', 'u\u0323'].every((r) => cols.slice(1).every((c) => need(r + c[1]) === 2));
+  if (!dotted) throw new Error('table text is wrong');
+  $('lTabNote').innerHTML = `Igbo's dotted vowels ị, ọ and ụ have their own codes, but <b>none of them has one with a tone mark</b>. Fully marked Igbo therefore always mixes ready-made letters with added marks. Tools that assume one letter is one code will miscount it.`;
+})();
+const START = 'ọ́kụ́kọ̀'; let tForm = 'raw';
+function drawText() {
+  const raw = $('tIn').value, s = tForm === 'raw' ? raw : T[tForm](raw), c = T.codes(s);
+  $('tOut').innerHTML = c.map(chip).join('') || '<span class="small">Nothing typed yet.</span>';
+  const letters = [...T.nfd(raw)].filter((x) => !/\p{M}/u.test(x)).length;
+  $('tK').innerHTML = kpi('', fmt(letters), 'characters you see') + kpi('c', fmt(c.length), 'codes') + kpi('a', fmt(T.bytes(s).length), 'bytes in UTF-8') + kpi('b', s === T.nfc(s) ? 'yes' : 'no', 'already composed (NFC)?');
+}
+$('tIn').value = START; $('tIn').oninput = drawText; seg('tF', (v) => { tForm = v; drawText(); });
+
+/* ---------- 2. same text, no match ---------- */
+let sL = 'ibo';
+function drawSearch() {
+  const c = D.corpus[sL], rows = c.examples, w = 900, rh = 30, h = rows.length * rh + 34, m = { l: 92, r: 160 }, max = Math.max(...rows.map((r) => r.total)), x = (v) => v / max * (w - m.l - m.r);
+  $('sK').innerHTML = kpi('a', fmt(c.not_nfc), `of ${fmt(c.lines)} sentences are not in composed form`) + kpi('c', fmt(c.split_words), 'words stored in more than one way') + kpi('a', fmt(c.missed_uses), `uses a composed search misses, of ${fmt(c.split_uses)}`) + kpi('b', fmt(D.corpus.eng.not_nfc), 'sentences with this problem in English');
+  $('sChart').innerHTML = `<text x="4" y="12">uses in the benchmark</text>` + rows.map((r, i) => {
+    const y = 24 + i * rh, a = x(r.found), b = x(r.total - r.found);
+    return `<text x="${m.l - 10}" y="${y + 15}" text-anchor="end" class="lbl-strong" style="font-size:14px">${r.w}</text><rect x="${m.l}" y="${y}" width="${a}" height="20" fill="var(--c-b)"><title>${r.w}: ${r.found} found</title></rect><rect x="${m.l + a}" y="${y}" width="${b}" height="20" fill="var(--c-a)"><title>${r.w}: ${r.total - r.found} missed</title></rect><text x="${m.l + a + b + 8}" y="${y + 14}">${fmt(r.found)} of ${fmt(r.total)} found</text>`;
+  }).join('');
+  $('sChart').setAttribute('viewBox', `0 0 ${w} ${h}`);
+  const o = c.examples[0];
+  $('sNote').innerHTML = sL === 'ibo'
+    ? `Search for <b>${o.w}</b> in composed form and you find ${o.found} of ${o.total}. The other ${o.total - o.found} look the same but are stored decomposed. Few Igbo words are hit, partly because this text rarely writes tone: ${fmt(c.tone_marks)} tone marks against ${fmt(c.dots)} dots.`
+    : `Yoruba writes tone far more often (${fmt(c.tone_marks)} tone marks here), so the problem spreads to everyday words. More than a quarter of the sentences are affected. A program that removes duplicates or counts words will treat the two forms as different words.`;
+}
+seg('sL', (v) => { sL = v; drawSearch(); });
+let eN = false;
+const label = (c) => `${c.lang === 'yor' ? 'Yoruba' : 'Igbo'}: ${c.text.length > 44 ? c.text.slice(0, 42) + '…' : c.text}`;
+$('eC').innerHTML = D.clips.map((c) => `<option value="${c.id}"${c.id === '08' ? ' selected' : ''}>${esc(label(c))}</option>`).join('');
+function drawScore() {
+  const c = D.clips.find((x) => x.id === $('eC').value), ref = c.text, hyp = eN ? T.nfc(T.nfd(ref)) : T.nfd(ref), e = T.edits(ref, hyp), n = [...ref].length;
+  $('eA').textContent = ref; $('eB').textContent = T.nfd(ref);
+  let te = 0, tn = 0; D.clips.forEach((k) => { te += T.edits(k.text, eN ? k.text : T.nfd(k.text)); tn += [...k.text].length; });
+  $('eK').innerHTML = kpi(e ? 'a' : 'b', pct(e / n, 1), 'character error rate, this sentence') + kpi('', `${e} / ${n}`, 'edits / codes in the correct text') + kpi(te ? 'a' : 'b', pct(te / tn, 1), `over all ${D.clips.length} sentences`) + kpi('b', '0', 'real mistakes');
+  $('eNote').innerHTML = eN ? 'Both sides are now in the same form, and the score is right: <b>no errors</b>.'
+    : e ? `The transcript is perfect, yet it scores <b>${pct(e / n, 1)} errors</b>. The more marks a sentence has, the worse it gets, so this bug hits fully marked text hardest.`
+      : 'This sentence has no marks, so there is only one way to store it and the score is right.';
+}
+$('eC').onchange = drawScore; seg('eN', (v) => { eN = v === '1'; drawScore(); });
+
+/* ---------- 3. cut into tokens ---------- */
+let kF = 'nfc';
+$('kC').innerHTML = D.examples.map((id) => D.clips.find((c) => c.id === id)).map((c) => `<option value="${c.id}">${esc(label(c))}</option>`).join('');
+$('kT').innerHTML = D.tokenizers.map((t) => `<option${t.name === 'GPT-4o' ? ' selected' : ''}>${t.name}</option>`).join('');
+const markCount = (s) => [...T.nfd(s)].filter((c) => T.TONE.includes(c) || c === T.DOT).length;
+function drawTokens() {
+  const t = D.tokenizers.find((x) => x.name === $('kT').value), id = $('kC').value, p = t.pieces[id][kF], base = t.pieces[id].nfc.length, clip = D.clips.find((c) => c.id === id).text;
+  $('kOut').innerHTML = p.map((x) => {
+    if (x.b) return `<span class="tk b" title="part of a letter, as raw bytes">${x.b}</span>`;
+    if (x.u) return `<span class="tk u" title="replaced by unknown">${esc(x.u)}</span>`;
+    const s = x.replace(/^##/, ''); return `<span class="tk">${esc(/^\p{M}/u.test(s) ? '\u25CC' + s : s)}</span>`;
+  }).join('');
+  const parts = p.filter((x) => x.b).length, unk = p.filter((x) => x.u).length;
+  const want = kF === 'none' ? 0 : markCount(kF === 'notone' ? T.fold(clip, { tone: true }) : clip);
+  const got = parts ? want : markCount(p.filter((x) => !x.u).map((x) => x.replace(/^##/, '')).join(''));
+  const lost = want - got;
+  $('kNote').innerHTML = `<b>${plural(p.length, 'token')}</b>` + (kF === 'nfc' ? '.' : `, against ${base} composed.`) + (parts ? ` ${plural(parts, 'token')} hold${parts === 1 ? 's' : ''} only part of a letter.` : '') +
+    (unk ? ` ${plural(unk, 'piece')} became &ldquo;unknown&rdquo;.` : '') + (lost > 0 ? ` <b>${lost} of ${want} marks are gone</b> before the model starts.` : want ? ' Every mark reaches the model.' : ' There are no marks left to lose.');
+}
+$('kC').onchange = drawTokens; $('kT').onchange = drawTokens; seg('kF', (v) => { kF = v; drawTokens(); });
+let cL = 'ibo', cF = 'nfd';
+function drawCost() {
+  const w = 900, rh = 40, m = { l: 112, r: 60, t: 26 }, h = m.t + D.tokenizers.length * rh + 26, max = 5, x = (v) => m.l + v / max * (w - m.l - m.r);
+  let b = '';
+  for (let v = 0; v <= max; v++) b += `<line class="grid-l" x1="${x(v)}" x2="${x(v)}" y1="${m.t}" y2="${h - 22}"/><text x="${x(v)}" y="${h - 6}" text-anchor="middle">${v}x</text>`;
+  D.tokenizers.forEach((t, i) => {
+    const y = m.t + i * rh + 5;
+    b += `<text x="${m.l - 10}" y="${y + 19}" text-anchor="end" class="lbl-strong">${t.name}</text>`;
+    [['nfc', 'var(--c-c)'], [cF, 'var(--c-a)']].forEach(([f, col], j) => {
+      const v = t[cL][f].tokens / t.english;
+      b += `<rect x="${x(0)}" y="${y + j * 15}" width="${x(v) - x(0)}" height="13" rx="2" fill="${col}"><title>${t.name}, ${LANG[cL]}, ${FORM[f]}: ${fmt(t[cL][f].tokens)} tokens, ${v.toFixed(2)}x English</title></rect><text x="${x(v) + 6}" y="${y + j * 15 + 10.5}" class="lbl-halo" style="font-size:10.5px">${v.toFixed(2)}x</text>`;
+    });
+  });
+  b += `<line x1="${x(1)}" x2="${x(1)}" y1="${m.t}" y2="${h - 22}" stroke="var(--ink)" stroke-dasharray="4 4"/>`;
+  $('cChart').innerHTML = b; $('cChart').setAttribute('viewBox', `0 0 ${w} ${h}`); $('cLeg').textContent = FORM[cF];
+  const g = (n) => D.tokenizers.find((t) => t.name === n), r = (n, f, l = cL) => g(n)[l][f].tokens / g(n).english, L1 = LANG[cL];
+  $('cNote').innerHTML = {
+    nfd: `The same ${L1} sentences take ${r('GPT-4o', 'nfc').toFixed(2)} times as many tokens as English with GPT-4o's tokenizer, and <b>${r('GPT-4o', 'nfd').toFixed(2)} times</b> if the text happens to be decomposed. Qwen2.5 converts to composed form itself, so it does not care. Fewer tokens is not always good news: mBERT cased gets shorter because it throws letters away, as the next card shows.`,
+    notone: cL === 'ibo' ? `Almost no change, because this Igbo text rarely writes tone. The extra cost of Igbo here comes from the dots and from words the tokenizer has rarely seen.` : `Tone marks are a large part of the bill: removing them cuts GPT-4o's count from ${r('GPT-4o', 'nfc').toFixed(2)} to ${r('GPT-4o', 'notone').toFixed(2)} times English. It also removes meaning.`,
+    none: cL === 'ibo' ? `Older tokenizers charge heavily for dotted letters: GPT-2 drops from ${r('GPT-2', 'nfc').toFixed(2)} to ${r('GPT-2', 'none').toFixed(2)} times English without them. For GPT-4o it is ${r('GPT-4o', 'nfc').toFixed(2)} either way, so <b>removing the dots saves nothing</b>.` : `Even with every mark removed, Yoruba still needs more tokens than English on all eight. Marks are only part of the gap.`,
+  }[cF];
+}
+seg('cL', (v) => { cL = v; drawCost(); }); seg('cF', (v) => { cF = v; drawCost(); });
+(function () {
+  const cell = (r) => { const v = r.kept / r.marks, s = v === 1 ? '100%' : v > 0.999 ? '99.9%' : pct(v, 1); return `<td class="${v < 0.95 ? 'low' : ''}">${s}</td>`; };
+  $('vTable').innerHTML = '<thead><tr><th>Tokenizer</th><th>Igbo, composed</th><th>Igbo, decomposed</th><th>Yoruba, composed</th><th>Yoruba, decomposed</th></tr></thead><tbody>' +
+    D.tokenizers.map((t) => `<tr><td>${t.name}</td>${['ibo', 'yor'].map((l) => cell(t[l].nfc) + cell(t[l].nfd)).join('')}</tr>`).join('') + '</tbody>';
+  const g = (n) => D.tokenizers.find((t) => t.name === n), k = (r) => pct(r.kept / r.marks, 0);
+  $('vNote').innerHTML = `<b>mBERT cased</b> keeps ${k(g('mBERT cased').ibo.nfc)} of the marks in composed Igbo and ${k(g('mBERT cased').ibo.nfd)} when the same text is decomposed: words with a separate dot become &ldquo;unknown&rdquo;. <b>mBERT uncased</b> removes every mark on purpose, so ọ and o are the same letter to it.<br><br>` +
+    `<b>XLM-R and NLLB-200</b> lose tone marks that sit on dotted letters when text is decomposed. This is not the models' own doing. The tokenizer files they were released with keep ${pct(g('XLM-R').original.yor.nfd.kept / g('XLM-R').original.yor.nfd.marks, 1)} and ${k(g('NLLB-200').original.yor.nfd)} on the same Yoruba text. The loss appears in the fast version, from Hugging Face&rsquo;s tokenizers library (0.23.3 tested).`;
+})();
+
+/* ---------- 4. removing marks ---------- */
+const AKWA = 'ákwá, ákwà, àkwá, àkwà'; let fM = 'all';
+const MEAN = { 'ákwá': 'crying', 'ákwà': 'cloth', 'àkwá': 'egg', 'àkwà': 'bed or bridge' };
+function drawFold() {
+  const s = $('fIn').value, out = T.fold(s, { tone: fM !== 'keep', dot: fM === 'all' }), low = (x) => new Set(T.words(T.nfc(x).toLowerCase()));
+  const a = low(s).size, b = low(out).size;
+  $('fOut').textContent = out || ' ';
+  $('fK').innerHTML = kpi('', fmt(a), 'different words before') + kpi(b < a ? 'a' : 'b', fmt(b), 'different words after') + kpi('', fmt(markCount(s) - markCount(out)), 'marks removed');
+  const list = Object.entries(MEAN).map(([w, m]) => `<b>${w}</b> (${m})`).join(', ');
+  $('fNote').innerHTML = T.nfc(s) === AKWA
+    ? (fM === 'keep' ? `Four Igbo words that differ only in tone: ${list}.` : `${list} all become <b>akwa</b>. A reader can often guess from the sentence. A search index, or a score that ignores marks, cannot.`)
+    : b < a ? `<b>${a - b} fewer</b> different words: some now look the same.` : 'No words were merged in this text.';
+}
+$('fIn').value = AKWA; $('fIn').oninput = drawFold; $('fR').onclick = () => { $('fIn').value = AKWA; drawFold(); }; seg('fM', (v) => { fM = v; drawFold(); });
+(function () {
+  const w = 900, h = 214, m = { l: 150, r: 90, t: 8 }, rows = [['ibo', 'all'], ['ibo', 'notone'], ['ibo', 'none'], ['yor', 'all'], ['yor', 'notone'], ['yor', 'none']], name = { all: 'all marks', notone: 'no tone marks', none: 'no marks' }, x = (v) => v / 6000 * (w - m.l - m.r);
+  $('wChart').innerHTML = rows.map(([l, f], i) => { const v = D.corpus[l].vocab[f], y = m.t + i * 32 + (i > 2 ? 12 : 0); return `<text x="${m.l - 10}" y="${y + 15}" text-anchor="end"${f === 'all' ? ' class="lbl-strong"' : ''}>${LANG[l]}, ${name[f]}</text><rect x="${m.l}" y="${y}" width="${x(v)}" height="21" rx="3" fill="${l === 'ibo' ? 'var(--c-c)' : 'var(--c-b)'}" opacity="${f === 'all' ? 1 : f === 'notone' ? .7 : .45}"><title>${LANG[l]}, ${name[f]}: ${fmt(v)}</title></rect><text x="${m.l + x(v) + 8}" y="${y + 15}">${fmt(v)}</text>`; }).join('');
+  $('wChart').setAttribute('viewBox', `0 0 ${w} ${h}`);
+  const i = D.corpus.ibo.vocab, y = D.corpus.yor.vocab;
+  $('wNote').innerHTML = `Removing all marks merges <b>${pct(1 - y.none / y.all)}</b> of Yoruba spellings and <b>${pct(1 - i.none / i.all)}</b> of Igbo ones. Not every merge is a loss. The benchmark sometimes leaves marks out, so ndị also appears as ndi, and those two are the same word. This count cannot tell such cases from words that truly differ.`;
+})();
+
+drawLetter(); drawText(); drawSearch(); drawScore(); drawTokens(); drawCost(); drawFold();
+})();
+</script>
+</body>
+</html>

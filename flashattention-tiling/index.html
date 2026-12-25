@@ -123,6 +123,16 @@
     </div>
   </section>
 
+<!--site:start-->
+  <nav class="next" aria-label="Learning path"><span class="where">Path: <b>Serving a language model</b>, 1 of 3</span> <a href="../inference-playground/">Next: Inference Playground &rarr;</a></nav>
+  <section class="src" aria-labelledby="srcH">
+    <h2 id="srcH">Where this came from</h2>
+    <dl>
+      <dt>Data</dt><dd>None measured. Everything is computed in your browser.</dd>
+      <dt>Check</dt><dd>The tiled result is compared with ordinary attention on the page. <a href="https://github.com/chizkidd/ml-viz/blob/main/flashattention-tiling/tests/test_fa.js" target="_blank" rel="noopener">See the tests.</a></dd>
+    </dl>
+  </section>
+<!--site:end-->
   <footer class="site">Formulas follow Dao et al., "FlashAttention: Fast and Memory-Efficient Exact Attention with IO-Awareness" (2022). The tile order here is the one used by FlashAttention-2: the outer loop is over query blocks, the inner loop over key/value blocks.</footer>
 </div>
 
