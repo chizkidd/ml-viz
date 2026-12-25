@@ -24,6 +24,7 @@
   .scrub input { flex: 1; }
   .tt { font: 12px var(--mono); color: var(--muted); min-width: 8ch; text-align: right; }
   .formula { font: .85rem var(--mono); background: var(--surface-2); padding: 8px 10px; border-radius: 8px; overflow-x: auto; white-space: nowrap; }
+  .strip { width: 100%; max-width: 548px; aspect-ratio: 274 / 104; background: url(sde_progress.png) 0 100% / 100% 800% no-repeat; image-rendering: pixelated; border-radius: 6px; }
   .samples { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0 10px; align-items: stretch; max-width: 760px; }
   .samples .names { display: grid; grid-template-rows: repeat(5, 1fr); font-size: .82rem; color: var(--muted); }
   .samples .names span { align-self: center; }
@@ -37,16 +38,18 @@
     <a href="../">&larr; ml-viz</a>
     <span class="sp"></span>
     <a href="https://github.com/chizkidd/ddpm-ddim" target="_blank" rel="noopener">ddpm-ddim repo</a>
+    <a href="https://github.com/chizkidd/score-sde" target="_blank" rel="noopener">score-sde repo</a>
     <button class="btn" id="themeBtn" type="button" aria-label="Toggle dark mode">Theme</button>
   </div>
   <h1>Diffusion Sampling: DDPM vs DDIM</h1>
-  <p class="lede">A diffusion model learns one thing: given a noisy point, what noise was added? Sampling uses that answer over and over to walk from pure noise back to data. DDPM takes 1,000 small random steps. DDIM takes a few large ones with no randomness. Numbers tagged <span class="badge measured">measured</span> come from my CIFAR-10 model, <a href="https://github.com/chizkidd/ddpm-ddim" target="_blank" rel="noopener">ddpm-ddim</a>.</p>
+  <p class="lede">A diffusion model learns one thing: given a noisy point, what noise was added? Sampling uses that answer over and over to walk from pure noise back to data. DDPM takes 1,000 small random steps. DDIM takes a few large ones with no randomness. Numbers tagged <span class="badge measured">measured</span> come from my CIFAR-10 models, <a href="https://github.com/chizkidd/ddpm-ddim" target="_blank" rel="noopener">ddpm-ddim</a> and, in the last tab, <a href="https://github.com/chizkidd/score-sde" target="_blank" rel="noopener">score-sde</a>.</p>
 
   <div class="tabs" role="tablist" id="tabs">
     <button class="tab" role="tab" aria-selected="true" data-p="p1">1. Two samplers</button>
     <button class="tab" role="tab" aria-selected="false" data-p="p2">2. Noise schedule</button>
     <button class="tab" role="tab" aria-selected="false" data-p="p3">3. Guidance</button>
     <button class="tab" role="tab" aria-selected="false" data-p="p4">4. On real images</button>
+    <button class="tab" role="tab" aria-selected="false" data-p="p5">5. The bigger picture: SDEs</button>
   </div>
 
   <section class="panel" id="p1">
@@ -139,19 +142,69 @@
     </div>
   </section>
 
+  <section class="panel" id="p5" hidden>
+    <div class="card">
+      <h2>One noise process, two ways back <span class="badge simulated">computed live</span></h2>
+      <div class="small">Make the steps infinitely small and adding noise becomes a stochastic differential equation (SDE). It can be run backwards in two ways. One adds fresh randomness all the way, like DDPM. The other is an ordinary equation (ODE) with none, like DDIM. Both use the same predictor, which is again exact for these shapes.</div>
+      <div class="controls" style="margin-top:12px">
+        <div class="ctl" style="min-width:auto"><label>Kind of noise</label><div class="seg" id="sKind"><button data-v="vp" aria-pressed="true" type="button">VP</button><button data-v="subvp" aria-pressed="false" type="button">sub-VP</button><button data-v="ve" aria-pressed="false" type="button">VE</button></div></div>
+        <div class="ctl" style="min-width:auto"><label>Data</label><div class="seg" id="sData"><button data-v="spiral" aria-pressed="true" type="button">Spiral</button><button data-v="ring" aria-pressed="false" type="button">8 clusters</button><button data-v="moons" aria-pressed="false" type="button">Two moons</button></div></div>
+        <div class="ctl" style="min-width:auto"><label>Random steps</label><div class="seg" id="sSteps"><button data-v="10" aria-pressed="false" type="button">10</button><button data-v="20" aria-pressed="false" type="button">20</button><button data-v="50" aria-pressed="false" type="button">50</button><button data-v="200" aria-pressed="true" type="button">200</button><button data-v="1000" aria-pressed="false" type="button">1,000</button></div></div>
+        <div class="ctl" style="min-width:auto"><label>&nbsp;</label><div style="display:flex;gap:8px"><button class="btn primary" id="sPlay" type="button">Play</button><button class="btn" id="sSeed" type="button">New noise</button></div></div>
+      </div>
+      <p class="small" id="sWhat" style="margin:0 0 10px"></p>
+      <div class="grid two">
+        <div><h3 style="color:var(--c-a)" id="sA"></h3><canvas class="cloud" id="cvS" role="img" aria-label="Particles moving from noise to data with fresh randomness at each step"></canvas></div>
+        <div><h3 style="color:var(--c-b)" id="sB"></h3><canvas class="cloud" id="cvO" role="img" aria-label="Particles moving from noise to data with no added randomness"></canvas></div>
+      </div>
+      <div class="scrub"><span class="small">noise</span><input type="range" id="sPos" min="0" max="1000" value="1000" aria-label="Position from noise to data"><span class="small">data</span><span class="tt" id="sT"></span></div>
+      <div class="legend"><span><i style="background:var(--muted);opacity:.45"></i>true data</span><span><i style="background:var(--c-a)"></i>random (SDE)</span><span><i style="background:var(--c-b)"></i>no randomness (ODE)</span><span>lines: paths of 5 particles</span></div>
+      <div class="grid kpis" id="sK" style="margin-top:12px"></div>
+      <div class="callout" id="sNote" style="margin-top:12px"></div>
+    </div>
+    <div class="grid two" style="margin:14px 0">
+      <div class="card">
+        <h2>How much noise, when <span class="badge published">formula</span></h2>
+        <div class="small" style="margin-bottom:6px">Size of the added noise over time. Log scale. The data is about 1 unit wide.</div>
+        <svg class="chart" id="stdChart" role="img" aria-label="Noise size against time for the three kinds of noise"></svg>
+      </div>
+      <div class="card">
+        <h2>Error against effort <span class="badge simulated">computed live</span></h2>
+        <div class="small" style="margin-bottom:6px" id="effLab"></div>
+        <svg class="chart" id="effChart" role="img" aria-label="Distance to true data against predictor calls for both samplers"></svg>
+        <div class="legend"><span><i style="background:var(--c-a)"></i>random</span><span><i style="background:var(--c-b)"></i>ODE</span><span>dashed: true data against itself</span></div>
+      </div>
+    </div>
+    <div class="callout" id="effNote" style="margin:0 0 14px"></div>
+    <div class="card">
+      <h2>The sub-VP model on CIFAR-10 <span class="badge measured">measured</span></h2>
+      <div class="small">62.9M-parameter network, 200 epochs, one training run. Of the three kinds of noise, only sub-VP has been trained, and it was scored with the random sampler only.</div>
+      <div class="grid kpis" id="rK" style="margin:12px 0"></div>
+      <div class="grid two">
+        <div>
+          <div class="ctl" style="max-width:548px"><label for="gE">Samples after epoch <span class="val" id="vE"></span></label><input type="range" id="gE" min="25" max="200" step="25" value="200"></div>
+          <div class="strip" id="strip" role="img" style="margin-top:8px"></div>
+          <div class="small" style="margin-top:6px">The first 24 of the 64 pictures the repo saved at each point, not picked by hand. Each epoch starts from new noise, so a cell does not show the same picture improving.</div>
+        </div>
+        <div><h3>Training loss, from epoch 5</h3><svg class="chart" id="sdeLoss" role="img" aria-label="Measured training loss by epoch for the sub-VP model"></svg></div>
+      </div>
+      <div class="callout" id="rNote" style="margin-top:12px"></div>
+    </div>
+  </section>
+
 <!--site:start-->
   <nav class="next" aria-label="Learning path"><span class="where">Path: <b>Learning from images</b>, 2 of 2</span> <a href="../masked-autoencoder/">&larr; Masked Autoencoders</a> <a href="../#paths">More paths</a></nav>
   <section class="src" aria-labelledby="srcH">
     <h2 id="srcH">Where this came from</h2>
     <dl>
-      <dt>Data</dt><dd>CIFAR-10 scores and losses from <a href="https://github.com/chizkidd/ddpm-ddim/tree/c99f67c/results" target="_blank" rel="noopener">ddpm-ddim at <span class="mono">c99f67c</span></a>, 24 December 2026. The 2D samplers are computed in your browser.</dd>
-      <dt>Hardware</dt><dd>One L4 GPU, about 10.2 hours of training.</dd>
-      <dt>Runs</dt><dd>One training run. The final scores use 10,000 generated images each.</dd>
-      <dt>Check</dt><dd><a href="https://github.com/chizkidd/ml-viz/blob/main/diffusion-sampling/extract_data.py" target="_blank" rel="noopener">The extraction script</a> on that commit gives this page's data exactly. <a href="https://github.com/chizkidd/ml-viz/blob/main/diffusion-sampling/tests/test_diffusion.js" target="_blank" rel="noopener">See the tests.</a></dd>
+      <dt>Data</dt><dd>CIFAR-10 scores and losses from <a href="https://github.com/chizkidd/ddpm-ddim/tree/c99f67c/results" target="_blank" rel="noopener">ddpm-ddim at <span class="mono">c99f67c</span></a>, 24 December 2026, and for the SDE tab <a href="https://github.com/chizkidd/score-sde/tree/2257b8b/results" target="_blank" rel="noopener">score-sde at <span class="mono">2257b8b</span></a>, 25 December 2026. The 2D samplers are computed in your browser.</dd>
+      <dt>Hardware</dt><dd>One L4 GPU. About 10.2 hours of training for the DDPM model and 18.8 for the sub-VP model.</dd>
+      <dt>Runs</dt><dd>One training run of each model. The final scores use 10,000 generated images each.</dd>
+      <dt>Check</dt><dd><a href="https://github.com/chizkidd/ml-viz/blob/main/diffusion-sampling/extract_data.py" target="_blank" rel="noopener">The extraction script</a> on those commits gives this page's data exactly. <a href="https://github.com/chizkidd/ml-viz/blob/main/diffusion-sampling/tests/test_diffusion.js" target="_blank" rel="noopener">See the tests.</a></dd>
     </dl>
   </section>
 <!--site:end-->
-  <footer class="site">Schedule, samplers and guidance are ports of <a href="https://github.com/chizkidd/ddpm-ddim" target="_blank" rel="noopener">chizkidd/ddpm-ddim</a>, with the trained network replaced by the exact answer for 2D mixtures. The repo clips the predicted image inside DDPM; the 2D version does not.</footer>
+  <footer class="site">Schedule, samplers and guidance are ports of <a href="https://github.com/chizkidd/ddpm-ddim" target="_blank" rel="noopener">chizkidd/ddpm-ddim</a>, with the trained network replaced by the exact answer for 2D mixtures. The SDE tab ports the noise processes, the Euler-Maruyama sampler and the ODE sampler of <a href="https://github.com/chizkidd/score-sde" target="_blank" rel="noopener">chizkidd/score-sde</a>, after Song et al., <a href="https://arxiv.org/abs/2011.13456" target="_blank" rel="noopener">Score-Based Generative Modeling through SDEs</a>. The repo clips the predicted image inside DDPM; the 2D version does not.</footer>
 </div>
 <script>
 /*__SIM__*/
@@ -332,11 +385,73 @@ function initReal() {
   lineChart($('trainChart'), [{ name: 'loss', color: 'var(--c-c)', nodots: true, pts: D.train.slice(1) }], { h: 240, xr: [0, 200], xticks: [0, 50, 100, 150, 200], xTitle: 'epoch', yfmt: (v) => fmt(v, 3) });
 }
 
+/* ---------- 5. SDEs ---------- */
+const KIND = { vp: ['VP', 'var(--c-c)'], subvp: ['sub-VP', 'var(--ink)'], ve: ['VE', 'var(--c-d)'] }, WHAT = {
+  vp: 'VP (variance preserving) shrinks the data while adding noise, so the total size stays about the same. It is the smooth version of the DDPM schedule in Tab 2.',
+  subvp: 'sub-VP shrinks the data exactly as VP does, but adds less noise on the way.',
+  ve: 'VE (variance exploding) never shrinks the data. It piles on noise until the data is lost in it, up to 50 times the size of the data. The view zooms out to keep the points in sight.' };
+let sk = 'vp', sd = 'spiral', sn = 200, ss = 1, sp = 1, sPlaying = false, P, Q, tru, sfl; const eff = {};
+const setup = (k, d) => { const e = DIFF.makeSDE(k), m = DIFF.dataset(d); return [e, (x, t) => DIFF.exactScore(m, e, x, t), DIFF.sampleData(m, N, DIFF.rng(900))]; };
+function runS(replay) {
+  const [e, score, t0] = setup(sk, sd), x0 = DIFF.normals(2 * N, DIFF.rng(ss)); tru = t0;
+  P = DIFF.sdeSample(score, e, x0, { steps: sn, r: DIFF.rng(ss + 50), frames: 100 }); Q = DIFF.odeSample(score, e, x0, { frames: true });
+  sfl = [1, 2, 3].reduce((t, s) => t + DIFF.slicedW2(DIFF.sampleData(DIFF.dataset(sd), N, DIFF.rng(910 + s)), t0), 0) / 3;
+  const a = DIFF.slicedW2(P.x, tru), b = DIFF.slicedW2(Q.x, tru);
+  $('sWhat').textContent = WHAT[sk]; $('sA').textContent = `Random, ${fmt(sn, 0)} steps`; $('sB').textContent = 'No randomness, ODE solver';
+  $('sK').innerHTML = kpi('a', fmt(a, 3), 'random: distance to true data') + kpi('b', fmt(b, 3), 'ODE: distance to true data') + kpi('', fmt(sfl, 3), 'true data against itself') + kpi('', `${fmt(P.nfe, 0)} vs ${fmt(Q.nfe, 0)}`, 'predictor calls, random vs ODE');
+  $('sNote').innerHTML = (a > 1.6 * Math.max(sfl, b) ? `With <b>${sn} random steps</b> the points miss the data. Each step uses one prediction for the whole jump, and the jumps are too long.` : `Both arrive at the same shape, though individual points end up in different places.`) + ` The ODE solver picks its own step sizes: here it took <b>${Q.frames.length - 2}</b> steps and <b>${Q.nfe}</b> predictor calls. With no randomness, each starting point has exactly one destination.`;
+  if (replay) { sp = still ? 1 : 0; sPlaying = !still; }
+  drawS(); drawStd(); drawEff();
+}
+function drawS() {
+  const e = DIFF.makeSDE(sk), t = 1 - sp, z = (q) => (sk === 've' ? 1 / Math.max(1, e.std(q)) : 1), view = (x, q) => x.map((v) => v * z(q));
+  [[P, 'cvS', '--c-a'], [Q, 'cvO', '--c-b']].forEach(([r, id, color]) => {
+    const i = at(r.frames, t), f = r.frames[i];
+    cloud($(id), [{ x: view(tru, f.t), color: '--muted', a: .3, r: 1.6 }, { x: view(f.x, f.t), color, a: .85 }], Array.from({ length: 5 }, (_, p) => r.frames.slice(0, i + 1).map((g) => [g.x[2 * p] * z(g.t), g.x[2 * p + 1] * z(g.t)])));
+  });
+  $('sPos').value = Math.round(sp * 1000); $('sT').textContent = sp >= 1 ? 'done' : 't = ' + t.toFixed(2); $('sPlay').textContent = sPlaying ? 'Pause' : 'Play';
+}
+let sLast = 0;
+function tickS(now) {
+  if (sPlaying && !$('p5').hidden) { sp = Math.min(1, sp + Math.min(.1, (now - sLast) / 6000)); if (sp >= 1) sPlaying = false; drawS(); }
+  sLast = now; requestAnimationFrame(tickS);
+}
+function drawStd() {
+  const ts = Array.from({ length: 101 }, (_, i) => i / 100);
+  lineChart($('stdChart'), Object.keys(KIND).map((k) => { const e = DIFF.makeSDE(k); return { name: KIND[k][0], color: KIND[k][1], width: k === sk ? 4 : 1.8, nodots: true, pts: ts.map((t) => [t, e.std(t)]).filter((p) => p[1] >= .005) }; }),
+    { w: 520, h: 270, ylog: true, xr: [0, 1], yr: [.005, 60], xticks: [0, .25, .5, .75, 1], xTitle: 'time t', yTitle: 'noise size', xfmt: (v) => fmt(v, 2), yfmt: (v) => fmt(v, 3) });
+}
+function drawEff() {
+  const key = sk + sd;
+  if (!eff[key]) {
+    const [e, score, t0] = setup(sk, sd), seeds = [1, 2, 3], run3 = (f) => { let c = 0, w = 0; seeds.forEach((s) => { const o = f(DIFF.normals(2 * N, DIFF.rng(s)), s); c += o.nfe / 3; w += DIFF.slicedW2(o.x, t0) / 3; }); return [c, w]; };
+    eff[key] = { a: [10, 20, 50, 100, 200].map((n) => run3((x, s) => DIFF.sdeSample(score, e, x, { steps: n, r: DIFF.rng(s + 50) }))), b: [.1, .01, .001, .00001].map((tol) => run3((x) => DIFF.odeSample(score, e, x, { tol }))) };
+  }
+  const { a, b } = eff[key];
+  $('effLab').textContent = `${KIND[sk][0]} noise. Distance to true data against predictor calls, averaged over three noise draws. Lower is better. Both scales are log.`;
+  lineChart($('effChart'), [{ name: 'random', color: 'var(--c-a)', pts: a }, { name: 'ODE', color: 'var(--c-b)', pts: b }], { w: 520, h: 270, xlog: true, ylog: true, xr: [10, 200], yr: [.02, 3.5], xticks: [10, 20, 50, 100, 200], xTitle: 'predictor calls per sample', yTitle: 'distance', endLabels: false, yfmt: (v) => fmt(v, 2),
+    overlay: ({ sy, m, w }) => `<line x1="${m.l}" x2="${w - m.r}" y1="${sy(sfl)}" y2="${sy(sfl)}" stroke="var(--ink)" stroke-dasharray="4 4" opacity=".6"/>` });
+  $('effNote').innerHTML = `With ${KIND[sk][0]} noise, 20 random steps leave a distance of <b>${a[1][1].toFixed(3)}</b> and 200 leave <b>${a[4][1].toFixed(3)}</b>. The ODE points use looser or tighter error limits, and the tightest one is the repo's setting. Given enough calls, all three kinds of noise reach the dashed line here, because the predictor is perfect. So this toy shows how the samplers behave, not which noise is best for real images.`;
+}
+function initS() {
+  const E = D.sde, drawE = () => { const v = +$('gE').value; $('vE').textContent = v; $('strip').style.backgroundPositionY = (v / 25 - 1) / 7 * 100 + '%'; $('strip').setAttribute('aria-label', `24 generated CIFAR-10 style pictures after epoch ${v}`); };
+  seg('sKind', (v) => { sk = v; runS(true); }); seg('sData', (v) => { sd = v; runS(true); }); seg('sSteps', (v) => { sn = +v; runS(true); });
+  $('sSeed').onclick = () => { ss++; runS(true); };
+  $('sPlay').onclick = () => { if (sp >= 1) sp = 0; sPlaying = !sPlaying; drawS(); };
+  $('sPos').oninput = (e) => { sp = +e.target.value / 1000; sPlaying = false; drawS(); };
+  $('gE').addEventListener('input', drawE); drawE();
+  $('rK').innerHTML = kpi('b', E.fid.toFixed(2), `FID on ${fmt(E.samples, 0)} pictures, lower is better`) + kpi('', E.is.toFixed(2), 'Inception Score, higher is better') + kpi('', fmt(E.train_hours, 1) + ' h', 'training on one L4 GPU') + kpi('', fmt(E.eval_seconds / 3600, 1) + ' h', `sampling at ${fmt(E.steps, 0)} steps, plus scoring`);
+  lineChart($('sdeLoss'), [{ name: 'loss', color: 'var(--c-c)', nodots: true, pts: E.train.slice(4) }], { w: 520, h: 250, xr: [0, 200], xticks: [0, 50, 100, 150, 200], xTitle: 'epoch', yfmt: (v) => fmt(v, 3) });
+  const at25 = E.train[24][1], end = E.train[199][1], dd = D.eval.find((r) => r.nfe === 1000);
+  $('rNote').innerHTML = `The loss moves only from <b>${at25.toFixed(3)}</b> at epoch 25 to <b>${end.toFixed(3)}</b> at epoch 200, so look at the pictures too. The FID of <b>${E.fid.toFixed(2)}</b> is a little better than the DDPM model in Tab 4 (<b>${dd.fid.toFixed(2)}</b>), but that is not a test of the noise: this network has 62.9M parameters against 35.7M, and each was trained once. The paper reports 2.61 for this setup, using 50,000 pictures and about 17 times as many training steps.`;
+  runS(true); requestAnimationFrame((t) => { sLast = t; tickS(t); });
+}
+
 /* ---------- boot ---------- */
 run(true); requestAnimationFrame((t) => { last = t; tick(t); });
-const inits = { p2: initSched, p3: initG, p4: initReal }, redraw = { p1: draw, p2: drawT, p3: drawG }, done = {};
+const inits = { p2: initSched, p3: initG, p4: initReal, p5: initS }, redraw = { p1: draw, p2: drawT, p3: drawG, p5: drawS }, done = {};
 let cur = 'p1';
-if (window.mlViz) window.mlViz.initTabs({ tablistId: 'tabs', slugs: { p1: 'samplers', p2: 'schedule', p3: 'guidance', p4: 'cifar10' }, onSelect: (p) => { cur = p; if (inits[p] && !done[p]) { done[p] = true; inits[p](); } else redraw[p]?.(); } });
+if (window.mlViz) window.mlViz.initTabs({ tablistId: 'tabs', slugs: { p1: 'samplers', p2: 'schedule', p3: 'guidance', p4: 'cifar10', p5: 'sde' }, onSelect: (p) => { cur = p; if (inits[p] && !done[p]) { done[p] = true; inits[p](); } else redraw[p]?.(); } });
 const again = () => redraw[cur]?.();
 window.addEventListener('resize', again);
 new MutationObserver(again).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });

@@ -1,5 +1,5 @@
 /* Diffusion sampling core: DDPM schedule, exact noise predictor for 2D Gaussian mixtures, DDPM / DDIM samplers, guidance.
-   A port of process.py and sampler.py from chizkidd/ddpm-ddim. The trained UNet is replaced by the exact answer, so the only
+   A port of process.py and sampler.py from chizkidd/ddpm-ddim, and of the same files from chizkidd/score-sde. The trained UNet is replaced by the exact answer, so the only
    error left is the sampler's own. Pure functions, no DOM. Browser: window.DIFF. Node: module.exports. */
 (function (root) {
   'use strict';
@@ -113,6 +113,81 @@
     return { x, frames, nfe: sch.T };
   }
 
+  /* ---------- process.py and sampler.py of chizkidd/score-sde: continuous time t in [0, 1] ----------
+     mean(t), std(t): x_t = mean * x_0 + std * noise.  f(t): drift is f * x.  g(t): size of the random push.
+     step(t, n): the repo's discretize(), as [drift factor, noise size], used for the last noise-free ODE step. */
+  function makeSDE(kind) {
+    const b = (t) => 0.1 + 19.9 * t, B = (t) => 0.1 * t + 9.95 * t * t;
+    if (kind === 've') {
+      const sig = (t) => 0.01 * Math.pow(5000, t), k = Math.sqrt(2 * Math.log(5000));
+      return { kind, eps: 1e-5, prior: 50, mean: () => 1, std: sig, f: () => 0, g: (t) => sig(t) * k,
+        step: (t, n) => [0, Math.sqrt(sig(t) ** 2 - (t > 1 / n ? sig(t - 1 / n) : 0) ** 2)] };
+    }
+    const base = { kind, eps: 1e-3, prior: 1, mean: (t) => Math.exp(-0.5 * B(t)), f: (t) => -0.5 * b(t) };
+    if (kind === 'vp') return { ...base, std: (t) => Math.sqrt(1 - Math.exp(-B(t))), g: (t) => Math.sqrt(b(t)), step: (t, n) => [Math.sqrt(1 - b(t) / n) - 1, Math.sqrt(b(t) / n)] };
+    if (kind !== 'subvp') throw new Error('unknown SDE ' + kind);
+    const g = (t) => Math.sqrt(b(t) * (1 - Math.exp(-2 * B(t))));
+    return { ...base, std: (t) => 1 - Math.exp(-B(t)), g, step: (t, n) => [-0.5 * b(t) / n, g(t) / Math.sqrt(n)] };
+  }
+  /* exact grad log p_t for the same mixtures; stands in for the trained network */
+  function exactScore(d, sde, x, t) {
+    const m = sde.mean(t), v = (m * d.s) ** 2 + sde.std(t) ** 2, K = d.mu.length, n = x.length / 2, out = new Float64Array(x.length), lw = new Float64Array(K);
+    for (let i = 0; i < n; i++) {
+      const X = x[2 * i], Y = x[2 * i + 1]; let top = -Infinity, W = 0, sx = 0, sy = 0;
+      for (let k = 0; k < K; k++) { const l = -((X - m * d.mu[k][0]) ** 2 + (Y - m * d.mu[k][1]) ** 2) / (2 * v); lw[k] = l; if (l > top) top = l; }
+      for (let k = 0; k < K; k++) { const w = Math.exp(lw[k] - top); W += w; sx += w * d.mu[k][0]; sy += w * d.mu[k][1]; }
+      out[2 * i] = (m * sx / W - X) / v; out[2 * i + 1] = (m * sy / W - Y) / v;
+    }
+    return out;
+  }
+  /* the reverse SDE by Euler-Maruyama. x0 is standard normal noise, scaled to the prior here. Returns the last noise-free mean, as the repo does (without its clamp to [-1, 1]).
+     The repo can also add a Langevin corrector; it is left out here. */
+  function sdeSample(score, sde, x0, { steps = 1000, r, frames = 0 } = {}) {
+    const n = x0.length; let x = Float64Array.from(x0, (v) => v * sde.prior), mean = x, nfe = 0;
+    const out = frames ? [{ t: 1, x: Float64Array.from(x) }] : null, every = frames ? Math.max(1, Math.floor(steps / frames)) : 0;
+    for (let i = 0; i < steps; i++) {
+      const t = steps === 1 ? 1 : 1 + (sde.eps - 1) * i / (steps - 1);
+      const s = score(x, t), z = normals(n, r), a = sde.f(t) / steps, g = sde.g(t) / Math.sqrt(steps); nfe++;
+      mean = new Float64Array(n); const y = new Float64Array(n);
+      for (let j = 0; j < n; j++) { mean[j] = x[j] - a * x[j] + g * g * s[j]; y[j] = mean[j] + g * z[j]; }
+      x = y;
+      if (frames && ((i + 1) % every === 0 || i === steps - 1)) out.push({ t: i === steps - 1 ? 0 : 1 + (sde.eps - 1) * (i + 1) / (steps - 1), x: i === steps - 1 ? mean : x });
+    }
+    return { x: mean, frames: out, nfe };
+  }
+  /* the probability-flow ODE, solved with SciPy's RK45 rules (Dormand-Prince pair, error norm over all points together), then the
+     repo's one noise-free step at t = eps. nfe counts every predictor call, including that last one. */
+  const DP_C = [0, 1 / 5, 3 / 10, 4 / 5, 8 / 9, 1], DP_B = [35 / 384, 0, 500 / 1113, 125 / 192, -2187 / 6784, 11 / 84];
+  const DP_A = [[], [1 / 5], [3 / 40, 9 / 40], [44 / 45, -56 / 15, 32 / 9], [19372 / 6561, -25360 / 2187, 64448 / 6561, -212 / 729], [9017 / 3168, -355 / 33, 46732 / 5247, 49 / 176, -5103 / 18656]];
+  const DP_E = [-71 / 57600, 0, 71 / 16695, -71 / 1920, 17253 / 339200, -22 / 525, 1 / 40];
+  function odeSample(score, sde, x0, { tol = 1e-5, frames = false } = {}) {
+    const n = x0.length, end = sde.eps; let nfe = 0, t = 1, y = Float64Array.from(x0, (v) => v * sde.prior);
+    const fn = (q, x) => { nfe++; const s = score(x, q), a = sde.f(q), b = 0.5 * sde.g(q) ** 2; return x.map((v, j) => a * v - b * s[j]); };
+    const rms = (f) => { let s = 0; for (let j = 0; j < n; j++) s += f(j) ** 2; return Math.sqrt(s / n); };
+    const out = frames ? [{ t: 1, x: y }] : null, span = 1 - end;
+    let k0 = fn(t, y), h;
+    { const sc = y.map((v) => tol + Math.abs(v) * tol), d0 = rms((j) => y[j] / sc[j]), d1 = rms((j) => k0[j] / sc[j]);
+      const h0 = Math.min(d0 < 1e-5 || d1 < 1e-5 ? 1e-6 : 0.01 * d0 / d1, span), k1 = fn(t - h0, y.map((v, j) => v - h0 * k0[j])), d2 = rms((j) => (k1[j] - k0[j]) / sc[j]) / h0;
+      h = Math.min(100 * h0, d1 <= 1e-15 && d2 <= 1e-15 ? Math.max(1e-6, h0 * 1e-3) : Math.pow(0.01 / Math.max(d1, d2), 1 / 5), span); }
+    while (t > end) {
+      let rejected = false;
+      for (;;) {
+        const t1 = Math.max(end, t - h), H = t1 - t, k = [k0];
+        for (let s = 1; s < 6; s++) k.push(fn(t + DP_C[s] * H, y.map((v, j) => { let q = 0; for (let u = 0; u < s; u++) q += DP_A[s][u] * k[u][j]; return v + H * q; })));
+        const y1 = y.map((v, j) => { let q = 0; for (let u = 0; u < 6; u++) q += DP_B[u] * k[u][j]; return v + H * q; });
+        k.push(fn(t1, y1));
+        const err = rms((j) => { let q = 0; for (let u = 0; u < 7; u++) q += DP_E[u] * k[u][j]; return q * H / (tol + Math.max(Math.abs(y[j]), Math.abs(y1[j])) * tol); });
+        if (err < 1) { let c = err === 0 ? 10 : Math.min(10, 0.9 * Math.pow(err, -1 / 5)); if (rejected) c = Math.min(1, c); h = Math.abs(H) * c; t = t1; y = y1; k0 = k[6]; break; }
+        h = Math.abs(H) * Math.max(0.2, 0.9 * Math.pow(err, -1 / 5)); rejected = true;
+      }
+      if (frames) out.push({ t, x: y });
+    }
+    const s = score(y, end), [a, g] = sde.step(end, 1000); nfe++;
+    const x = y.map((v, j) => v - a * v + g * g * s[j]);
+    if (frames) out.push({ t: 0, x });
+    return { x, frames: out, nfe };
+  }
+
   /* sliced 2-Wasserstein distance between two equal-size point sets */
   function slicedW2(a, b, dirs = 32) {
     const n = a.length / 2; let tot = 0;
@@ -131,6 +206,6 @@
     return { mean: [mx, my], std: Math.sqrt(v) };
   }
 
-  const api = { rng, normals, makeSchedule, dataset, only, sampleData, exactEps, predictor, ddimTimesteps, ddimSample, ddpmSample, slicedW2, stats };
+  const api = { rng, normals, makeSchedule, dataset, only, sampleData, exactEps, predictor, ddimTimesteps, ddimSample, ddpmSample, makeSDE, exactScore, sdeSample, odeSample, slicedW2, stats };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.DIFF = api;
 })(typeof window !== 'undefined' ? window : globalThis);

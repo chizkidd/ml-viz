@@ -24,6 +24,7 @@
   .scrub input { flex: 1; }
   .tt { font: 12px var(--mono); color: var(--muted); min-width: 8ch; text-align: right; }
   .formula { font: .85rem var(--mono); background: var(--surface-2); padding: 8px 10px; border-radius: 8px; overflow-x: auto; white-space: nowrap; }
+  .strip { width: 100%; max-width: 548px; aspect-ratio: 274 / 104; background: url(sde_progress.png) 0 100% / 100% 800% no-repeat; image-rendering: pixelated; border-radius: 6px; }
   .samples { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0 10px; align-items: stretch; max-width: 760px; }
   .samples .names { display: grid; grid-template-rows: repeat(5, 1fr); font-size: .82rem; color: var(--muted); }
   .samples .names span { align-self: center; }
@@ -37,16 +38,18 @@
     <a href="../">&larr; ml-viz</a>
     <span class="sp"></span>
     <a href="https://github.com/chizkidd/ddpm-ddim" target="_blank" rel="noopener">ddpm-ddim repo</a>
+    <a href="https://github.com/chizkidd/score-sde" target="_blank" rel="noopener">score-sde repo</a>
     <button class="btn" id="themeBtn" type="button" aria-label="Toggle dark mode">Theme</button>
   </div>
   <h1>Diffusion Sampling: DDPM vs DDIM</h1>
-  <p class="lede">A diffusion model learns one thing: given a noisy point, what noise was added? Sampling uses that answer over and over to walk from pure noise back to data. DDPM takes 1,000 small random steps. DDIM takes a few large ones with no randomness. Numbers tagged <span class="badge measured">measured</span> come from my CIFAR-10 model, <a href="https://github.com/chizkidd/ddpm-ddim" target="_blank" rel="noopener">ddpm-ddim</a>.</p>
+  <p class="lede">A diffusion model learns one thing: given a noisy point, what noise was added? Sampling uses that answer over and over to walk from pure noise back to data. DDPM takes 1,000 small random steps. DDIM takes a few large ones with no randomness. Numbers tagged <span class="badge measured">measured</span> come from my CIFAR-10 models, <a href="https://github.com/chizkidd/ddpm-ddim" target="_blank" rel="noopener">ddpm-ddim</a> and, in the last tab, <a href="https://github.com/chizkidd/score-sde" target="_blank" rel="noopener">score-sde</a>.</p>
 
   <div class="tabs" role="tablist" id="tabs">
     <button class="tab" role="tab" aria-selected="true" data-p="p1">1. Two samplers</button>
     <button class="tab" role="tab" aria-selected="false" data-p="p2">2. Noise schedule</button>
     <button class="tab" role="tab" aria-selected="false" data-p="p3">3. Guidance</button>
     <button class="tab" role="tab" aria-selected="false" data-p="p4">4. On real images</button>
+    <button class="tab" role="tab" aria-selected="false" data-p="p5">5. The bigger picture: SDEs</button>
   </div>
 
   <section class="panel" id="p1">
@@ -139,23 +142,73 @@
     </div>
   </section>
 
+  <section class="panel" id="p5" hidden>
+    <div class="card">
+      <h2>One noise process, two ways back <span class="badge simulated">computed live</span></h2>
+      <div class="small">Make the steps infinitely small and adding noise becomes a stochastic differential equation (SDE). It can be run backwards in two ways. One adds fresh randomness all the way, like DDPM. The other is an ordinary equation (ODE) with none, like DDIM. Both use the same predictor, which is again exact for these shapes.</div>
+      <div class="controls" style="margin-top:12px">
+        <div class="ctl" style="min-width:auto"><label>Kind of noise</label><div class="seg" id="sKind"><button data-v="vp" aria-pressed="true" type="button">VP</button><button data-v="subvp" aria-pressed="false" type="button">sub-VP</button><button data-v="ve" aria-pressed="false" type="button">VE</button></div></div>
+        <div class="ctl" style="min-width:auto"><label>Data</label><div class="seg" id="sData"><button data-v="spiral" aria-pressed="true" type="button">Spiral</button><button data-v="ring" aria-pressed="false" type="button">8 clusters</button><button data-v="moons" aria-pressed="false" type="button">Two moons</button></div></div>
+        <div class="ctl" style="min-width:auto"><label>Random steps</label><div class="seg" id="sSteps"><button data-v="10" aria-pressed="false" type="button">10</button><button data-v="20" aria-pressed="false" type="button">20</button><button data-v="50" aria-pressed="false" type="button">50</button><button data-v="200" aria-pressed="true" type="button">200</button><button data-v="1000" aria-pressed="false" type="button">1,000</button></div></div>
+        <div class="ctl" style="min-width:auto"><label>&nbsp;</label><div style="display:flex;gap:8px"><button class="btn primary" id="sPlay" type="button">Play</button><button class="btn" id="sSeed" type="button">New noise</button></div></div>
+      </div>
+      <p class="small" id="sWhat" style="margin:0 0 10px"></p>
+      <div class="grid two">
+        <div><h3 style="color:var(--c-a)" id="sA"></h3><canvas class="cloud" id="cvS" role="img" aria-label="Particles moving from noise to data with fresh randomness at each step"></canvas></div>
+        <div><h3 style="color:var(--c-b)" id="sB"></h3><canvas class="cloud" id="cvO" role="img" aria-label="Particles moving from noise to data with no added randomness"></canvas></div>
+      </div>
+      <div class="scrub"><span class="small">noise</span><input type="range" id="sPos" min="0" max="1000" value="1000" aria-label="Position from noise to data"><span class="small">data</span><span class="tt" id="sT"></span></div>
+      <div class="legend"><span><i style="background:var(--muted);opacity:.45"></i>true data</span><span><i style="background:var(--c-a)"></i>random (SDE)</span><span><i style="background:var(--c-b)"></i>no randomness (ODE)</span><span>lines: paths of 5 particles</span></div>
+      <div class="grid kpis" id="sK" style="margin-top:12px"></div>
+      <div class="callout" id="sNote" style="margin-top:12px"></div>
+    </div>
+    <div class="grid two" style="margin:14px 0">
+      <div class="card">
+        <h2>How much noise, when <span class="badge published">formula</span></h2>
+        <div class="small" style="margin-bottom:6px">Size of the added noise over time. Log scale. The data is about 1 unit wide.</div>
+        <svg class="chart" id="stdChart" role="img" aria-label="Noise size against time for the three kinds of noise"></svg>
+      </div>
+      <div class="card">
+        <h2>Error against effort <span class="badge simulated">computed live</span></h2>
+        <div class="small" style="margin-bottom:6px" id="effLab"></div>
+        <svg class="chart" id="effChart" role="img" aria-label="Distance to true data against predictor calls for both samplers"></svg>
+        <div class="legend"><span><i style="background:var(--c-a)"></i>random</span><span><i style="background:var(--c-b)"></i>ODE</span><span>dashed: true data against itself</span></div>
+      </div>
+    </div>
+    <div class="callout" id="effNote" style="margin:0 0 14px"></div>
+    <div class="card">
+      <h2>The sub-VP model on CIFAR-10 <span class="badge measured">measured</span></h2>
+      <div class="small">62.9M-parameter network, 200 epochs, one training run. Of the three kinds of noise, only sub-VP has been trained, and it was scored with the random sampler only.</div>
+      <div class="grid kpis" id="rK" style="margin:12px 0"></div>
+      <div class="grid two">
+        <div>
+          <div class="ctl" style="max-width:548px"><label for="gE">Samples after epoch <span class="val" id="vE"></span></label><input type="range" id="gE" min="25" max="200" step="25" value="200"></div>
+          <div class="strip" id="strip" role="img" style="margin-top:8px"></div>
+          <div class="small" style="margin-top:6px">The first 24 of the 64 pictures the repo saved at each point, not picked by hand. Each epoch starts from new noise, so a cell does not show the same picture improving.</div>
+        </div>
+        <div><h3>Training loss, from epoch 5</h3><svg class="chart" id="sdeLoss" role="img" aria-label="Measured training loss by epoch for the sub-VP model"></svg></div>
+      </div>
+      <div class="callout" id="rNote" style="margin-top:12px"></div>
+    </div>
+  </section>
+
 <!--site:start-->
   <nav class="next" aria-label="Learning path"><span class="where">Path: <b>Learning from images</b>, 2 of 2</span> <a href="../masked-autoencoder/">&larr; Masked Autoencoders</a> <a href="../#paths">More paths</a></nav>
   <section class="src" aria-labelledby="srcH">
     <h2 id="srcH">Where this came from</h2>
     <dl>
-      <dt>Data</dt><dd>CIFAR-10 scores and losses from <a href="https://github.com/chizkidd/ddpm-ddim/tree/c99f67c/results" target="_blank" rel="noopener">ddpm-ddim at <span class="mono">c99f67c</span></a>, 24 December 2026. The 2D samplers are computed in your browser.</dd>
-      <dt>Hardware</dt><dd>One L4 GPU, about 10.2 hours of training.</dd>
-      <dt>Runs</dt><dd>One training run. The final scores use 10,000 generated images each.</dd>
-      <dt>Check</dt><dd><a href="https://github.com/chizkidd/ml-viz/blob/main/diffusion-sampling/extract_data.py" target="_blank" rel="noopener">The extraction script</a> on that commit gives this page's data exactly. <a href="https://github.com/chizkidd/ml-viz/blob/main/diffusion-sampling/tests/test_diffusion.js" target="_blank" rel="noopener">See the tests.</a></dd>
+      <dt>Data</dt><dd>CIFAR-10 scores and losses from <a href="https://github.com/chizkidd/ddpm-ddim/tree/c99f67c/results" target="_blank" rel="noopener">ddpm-ddim at <span class="mono">c99f67c</span></a>, 24 December 2026, and for the SDE tab <a href="https://github.com/chizkidd/score-sde/tree/2257b8b/results" target="_blank" rel="noopener">score-sde at <span class="mono">2257b8b</span></a>, 25 December 2026. The 2D samplers are computed in your browser.</dd>
+      <dt>Hardware</dt><dd>One L4 GPU. About 10.2 hours of training for the DDPM model and 18.8 for the sub-VP model.</dd>
+      <dt>Runs</dt><dd>One training run of each model. The final scores use 10,000 generated images each.</dd>
+      <dt>Check</dt><dd><a href="https://github.com/chizkidd/ml-viz/blob/main/diffusion-sampling/extract_data.py" target="_blank" rel="noopener">The extraction script</a> on those commits gives this page's data exactly. <a href="https://github.com/chizkidd/ml-viz/blob/main/diffusion-sampling/tests/test_diffusion.js" target="_blank" rel="noopener">See the tests.</a></dd>
     </dl>
   </section>
 <!--site:end-->
-  <footer class="site">Schedule, samplers and guidance are ports of <a href="https://github.com/chizkidd/ddpm-ddim" target="_blank" rel="noopener">chizkidd/ddpm-ddim</a>, with the trained network replaced by the exact answer for 2D mixtures. The repo clips the predicted image inside DDPM; the 2D version does not.</footer>
+  <footer class="site">Schedule, samplers and guidance are ports of <a href="https://github.com/chizkidd/ddpm-ddim" target="_blank" rel="noopener">chizkidd/ddpm-ddim</a>, with the trained network replaced by the exact answer for 2D mixtures. The SDE tab ports the noise processes, the Euler-Maruyama sampler and the ODE sampler of <a href="https://github.com/chizkidd/score-sde" target="_blank" rel="noopener">chizkidd/score-sde</a>, after Song et al., <a href="https://arxiv.org/abs/2011.13456" target="_blank" rel="noopener">Score-Based Generative Modeling through SDEs</a>. The repo clips the predicted image inside DDPM; the 2D version does not.</footer>
 </div>
 <script>
 /* Diffusion sampling core: DDPM schedule, exact noise predictor for 2D Gaussian mixtures, DDPM / DDIM samplers, guidance.
-   A port of process.py and sampler.py from chizkidd/ddpm-ddim. The trained UNet is replaced by the exact answer, so the only
+   A port of process.py and sampler.py from chizkidd/ddpm-ddim, and of the same files from chizkidd/score-sde. The trained UNet is replaced by the exact answer, so the only
    error left is the sampler's own. Pure functions, no DOM. Browser: window.DIFF. Node: module.exports. */
 (function (root) {
   'use strict';
@@ -269,6 +322,81 @@
     return { x, frames, nfe: sch.T };
   }
 
+  /* ---------- process.py and sampler.py of chizkidd/score-sde: continuous time t in [0, 1] ----------
+     mean(t), std(t): x_t = mean * x_0 + std * noise.  f(t): drift is f * x.  g(t): size of the random push.
+     step(t, n): the repo's discretize(), as [drift factor, noise size], used for the last noise-free ODE step. */
+  function makeSDE(kind) {
+    const b = (t) => 0.1 + 19.9 * t, B = (t) => 0.1 * t + 9.95 * t * t;
+    if (kind === 've') {
+      const sig = (t) => 0.01 * Math.pow(5000, t), k = Math.sqrt(2 * Math.log(5000));
+      return { kind, eps: 1e-5, prior: 50, mean: () => 1, std: sig, f: () => 0, g: (t) => sig(t) * k,
+        step: (t, n) => [0, Math.sqrt(sig(t) ** 2 - (t > 1 / n ? sig(t - 1 / n) : 0) ** 2)] };
+    }
+    const base = { kind, eps: 1e-3, prior: 1, mean: (t) => Math.exp(-0.5 * B(t)), f: (t) => -0.5 * b(t) };
+    if (kind === 'vp') return { ...base, std: (t) => Math.sqrt(1 - Math.exp(-B(t))), g: (t) => Math.sqrt(b(t)), step: (t, n) => [Math.sqrt(1 - b(t) / n) - 1, Math.sqrt(b(t) / n)] };
+    if (kind !== 'subvp') throw new Error('unknown SDE ' + kind);
+    const g = (t) => Math.sqrt(b(t) * (1 - Math.exp(-2 * B(t))));
+    return { ...base, std: (t) => 1 - Math.exp(-B(t)), g, step: (t, n) => [-0.5 * b(t) / n, g(t) / Math.sqrt(n)] };
+  }
+  /* exact grad log p_t for the same mixtures; stands in for the trained network */
+  function exactScore(d, sde, x, t) {
+    const m = sde.mean(t), v = (m * d.s) ** 2 + sde.std(t) ** 2, K = d.mu.length, n = x.length / 2, out = new Float64Array(x.length), lw = new Float64Array(K);
+    for (let i = 0; i < n; i++) {
+      const X = x[2 * i], Y = x[2 * i + 1]; let top = -Infinity, W = 0, sx = 0, sy = 0;
+      for (let k = 0; k < K; k++) { const l = -((X - m * d.mu[k][0]) ** 2 + (Y - m * d.mu[k][1]) ** 2) / (2 * v); lw[k] = l; if (l > top) top = l; }
+      for (let k = 0; k < K; k++) { const w = Math.exp(lw[k] - top); W += w; sx += w * d.mu[k][0]; sy += w * d.mu[k][1]; }
+      out[2 * i] = (m * sx / W - X) / v; out[2 * i + 1] = (m * sy / W - Y) / v;
+    }
+    return out;
+  }
+  /* the reverse SDE by Euler-Maruyama. x0 is standard normal noise, scaled to the prior here. Returns the last noise-free mean, as the repo does (without its clamp to [-1, 1]).
+     The repo can also add a Langevin corrector; it is left out here. */
+  function sdeSample(score, sde, x0, { steps = 1000, r, frames = 0 } = {}) {
+    const n = x0.length; let x = Float64Array.from(x0, (v) => v * sde.prior), mean = x, nfe = 0;
+    const out = frames ? [{ t: 1, x: Float64Array.from(x) }] : null, every = frames ? Math.max(1, Math.floor(steps / frames)) : 0;
+    for (let i = 0; i < steps; i++) {
+      const t = steps === 1 ? 1 : 1 + (sde.eps - 1) * i / (steps - 1);
+      const s = score(x, t), z = normals(n, r), a = sde.f(t) / steps, g = sde.g(t) / Math.sqrt(steps); nfe++;
+      mean = new Float64Array(n); const y = new Float64Array(n);
+      for (let j = 0; j < n; j++) { mean[j] = x[j] - a * x[j] + g * g * s[j]; y[j] = mean[j] + g * z[j]; }
+      x = y;
+      if (frames && ((i + 1) % every === 0 || i === steps - 1)) out.push({ t: i === steps - 1 ? 0 : 1 + (sde.eps - 1) * (i + 1) / (steps - 1), x: i === steps - 1 ? mean : x });
+    }
+    return { x: mean, frames: out, nfe };
+  }
+  /* the probability-flow ODE, solved with SciPy's RK45 rules (Dormand-Prince pair, error norm over all points together), then the
+     repo's one noise-free step at t = eps. nfe counts every predictor call, including that last one. */
+  const DP_C = [0, 1 / 5, 3 / 10, 4 / 5, 8 / 9, 1], DP_B = [35 / 384, 0, 500 / 1113, 125 / 192, -2187 / 6784, 11 / 84];
+  const DP_A = [[], [1 / 5], [3 / 40, 9 / 40], [44 / 45, -56 / 15, 32 / 9], [19372 / 6561, -25360 / 2187, 64448 / 6561, -212 / 729], [9017 / 3168, -355 / 33, 46732 / 5247, 49 / 176, -5103 / 18656]];
+  const DP_E = [-71 / 57600, 0, 71 / 16695, -71 / 1920, 17253 / 339200, -22 / 525, 1 / 40];
+  function odeSample(score, sde, x0, { tol = 1e-5, frames = false } = {}) {
+    const n = x0.length, end = sde.eps; let nfe = 0, t = 1, y = Float64Array.from(x0, (v) => v * sde.prior);
+    const fn = (q, x) => { nfe++; const s = score(x, q), a = sde.f(q), b = 0.5 * sde.g(q) ** 2; return x.map((v, j) => a * v - b * s[j]); };
+    const rms = (f) => { let s = 0; for (let j = 0; j < n; j++) s += f(j) ** 2; return Math.sqrt(s / n); };
+    const out = frames ? [{ t: 1, x: y }] : null, span = 1 - end;
+    let k0 = fn(t, y), h;
+    { const sc = y.map((v) => tol + Math.abs(v) * tol), d0 = rms((j) => y[j] / sc[j]), d1 = rms((j) => k0[j] / sc[j]);
+      const h0 = Math.min(d0 < 1e-5 || d1 < 1e-5 ? 1e-6 : 0.01 * d0 / d1, span), k1 = fn(t - h0, y.map((v, j) => v - h0 * k0[j])), d2 = rms((j) => (k1[j] - k0[j]) / sc[j]) / h0;
+      h = Math.min(100 * h0, d1 <= 1e-15 && d2 <= 1e-15 ? Math.max(1e-6, h0 * 1e-3) : Math.pow(0.01 / Math.max(d1, d2), 1 / 5), span); }
+    while (t > end) {
+      let rejected = false;
+      for (;;) {
+        const t1 = Math.max(end, t - h), H = t1 - t, k = [k0];
+        for (let s = 1; s < 6; s++) k.push(fn(t + DP_C[s] * H, y.map((v, j) => { let q = 0; for (let u = 0; u < s; u++) q += DP_A[s][u] * k[u][j]; return v + H * q; })));
+        const y1 = y.map((v, j) => { let q = 0; for (let u = 0; u < 6; u++) q += DP_B[u] * k[u][j]; return v + H * q; });
+        k.push(fn(t1, y1));
+        const err = rms((j) => { let q = 0; for (let u = 0; u < 7; u++) q += DP_E[u] * k[u][j]; return q * H / (tol + Math.max(Math.abs(y[j]), Math.abs(y1[j])) * tol); });
+        if (err < 1) { let c = err === 0 ? 10 : Math.min(10, 0.9 * Math.pow(err, -1 / 5)); if (rejected) c = Math.min(1, c); h = Math.abs(H) * c; t = t1; y = y1; k0 = k[6]; break; }
+        h = Math.abs(H) * Math.max(0.2, 0.9 * Math.pow(err, -1 / 5)); rejected = true;
+      }
+      if (frames) out.push({ t, x: y });
+    }
+    const s = score(y, end), [a, g] = sde.step(end, 1000); nfe++;
+    const x = y.map((v, j) => v - a * v + g * g * s[j]);
+    if (frames) out.push({ t: 0, x });
+    return { x, frames: out, nfe };
+  }
+
   /* sliced 2-Wasserstein distance between two equal-size point sets */
   function slicedW2(a, b, dirs = 32) {
     const n = a.length / 2; let tot = 0;
@@ -287,13 +415,13 @@
     return { mean: [mx, my], std: Math.sqrt(v) };
   }
 
-  const api = { rng, normals, makeSchedule, dataset, only, sampleData, exactEps, predictor, ddimTimesteps, ddimSample, ddpmSample, slicedW2, stats };
+  const api = { rng, normals, makeSchedule, dataset, only, sampleData, exactEps, predictor, ddimTimesteps, ddimSample, ddpmSample, makeSDE, exactScore, sdeSample, odeSample, slicedW2, stats };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.DIFF = api;
 })(typeof window !== 'undefined' ? window : globalThis);
 
 </script>
 <script>
-const D = {"source":"chizkidd/ddpm-ddim results/*.csv","eval":[{"sampler":"ddim-10","nfe":10,"fid":22.76,"is":7.38,"seconds":259},{"sampler":"ddim-20","nfe":20,"fid":17.01,"is":7.78,"seconds":263},{"sampler":"ddim-50","nfe":50,"fid":14.6,"is":7.85,"seconds":619},{"sampler":"ddim-100","nfe":100,"fid":13.35,"is":8.05,"seconds":1214},{"sampler":"ddpm-1000","nfe":1000,"fid":8.31,"is":8.27,"seconds":11898}],"loss_by_t":[{"epoch":5,"t_from":0,"t_to":100,"loss":0.189051},{"epoch":5,"t_from":100,"t_to":200,"loss":0.06388},{"epoch":5,"t_from":200,"t_to":300,"loss":0.035204},{"epoch":5,"t_from":300,"t_to":400,"loss":0.020836},{"epoch":5,"t_from":400,"t_to":500,"loss":0.011775},{"epoch":5,"t_from":500,"t_to":600,"loss":0.006057},{"epoch":5,"t_from":600,"t_to":700,"loss":0.002912},{"epoch":5,"t_from":700,"t_to":800,"loss":0.001437},{"epoch":5,"t_from":800,"t_to":900,"loss":0.000961},{"epoch":5,"t_from":900,"t_to":1000,"loss":0.000853},{"epoch":20,"t_from":0,"t_to":100,"loss":0.173733},{"epoch":20,"t_from":100,"t_to":200,"loss":0.059746},{"epoch":20,"t_from":200,"t_to":300,"loss":0.033217},{"epoch":20,"t_from":300,"t_to":400,"loss":0.019699},{"epoch":20,"t_from":400,"t_to":500,"loss":0.011019},{"epoch":20,"t_from":500,"t_to":600,"loss":0.005477},{"epoch":20,"t_from":600,"t_to":700,"loss":0.002354},{"epoch":20,"t_from":700,"t_to":800,"loss":0.000837},{"epoch":20,"t_from":800,"t_to":900,"loss":0.000325},{"epoch":20,"t_from":900,"t_to":1000,"loss":0.000201},{"epoch":200,"t_from":0,"t_to":100,"loss":0.163664},{"epoch":200,"t_from":100,"t_to":200,"loss":0.05635},{"epoch":200,"t_from":200,"t_to":300,"loss":0.031494},{"epoch":200,"t_from":300,"t_to":400,"loss":0.018946},{"epoch":200,"t_from":400,"t_to":500,"loss":0.010694},{"epoch":200,"t_from":500,"t_to":600,"loss":0.005325},{"epoch":200,"t_from":600,"t_to":700,"loss":0.002235},{"epoch":200,"t_from":700,"t_to":800,"loss":0.000715},{"epoch":200,"t_from":800,"t_to":900,"loss":0.000183},{"epoch":200,"t_from":900,"t_to":1000,"loss":4.5e-05}],"train":[[1,0.77418],[2,0.11612],[3,0.03844],[4,0.03656],[5,0.0357],[6,0.03452],[7,0.03393],[8,0.03357],[9,0.03344],[10,0.0329],[11,0.03341],[12,0.03327],[13,0.03282],[14,0.03225],[15,0.03239],[16,0.0324],[17,0.03211],[18,0.03191],[19,0.03196],[20,0.03185],[21,0.03156],[22,0.03185],[23,0.03182],[24,0.03187],[25,0.03116],[26,0.03157],[27,0.03196],[28,0.0311],[29,0.03208],[30,0.03101],[31,0.0309],[32,0.03111],[33,0.0317],[34,0.03121],[35,0.03112],[36,0.03145],[37,0.03053],[38,0.03064],[39,0.03047],[40,0.03099],[41,0.03071],[42,0.03096],[43,0.03066],[44,0.03027],[45,0.03065],[46,0.0305],[47,0.03048],[48,0.03071],[49,0.03049],[50,0.0304],[51,0.03001],[52,0.03005],[53,0.03019],[54,0.03088],[55,0.03026],[56,0.03029],[57,0.03055],[58,0.03019],[59,0.03038],[60,0.03042],[61,0.02998],[62,0.03048],[63,0.03021],[64,0.03025],[65,0.03041],[66,0.03006],[67,0.02984],[68,0.03041],[69,0.03025],[70,0.03012],[71,0.03052],[72,0.02971],[73,0.0301],[74,0.02981],[75,0.02986],[76,0.03037],[77,0.03007],[78,0.02977],[79,0.03039],[80,0.03042],[81,0.02987],[82,0.03047],[83,0.03028],[84,0.02994],[85,0.02993],[86,0.02956],[87,0.02994],[88,0.03044],[89,0.03],[90,0.03016],[91,0.03029],[92,0.03006],[93,0.03039],[94,0.03013],[95,0.02986],[96,0.03018],[97,0.03027],[98,0.03006],[99,0.02987],[100,0.02977],[101,0.02965],[102,0.02991],[103,0.0296],[104,0.02968],[105,0.02964],[106,0.03019],[107,0.03055],[108,0.02946],[109,0.03001],[110,0.02971],[111,0.02979],[112,0.02972],[113,0.02927],[114,0.03044],[115,0.03023],[116,0.02964],[117,0.03021],[118,0.02982],[119,0.02943],[120,0.02949],[121,0.02979],[122,0.02967],[123,0.02953],[124,0.03007],[125,0.02998],[126,0.02968],[127,0.02958],[128,0.02963],[129,0.02927],[130,0.02986],[131,0.03004],[132,0.02978],[133,0.02976],[134,0.02948],[135,0.02991],[136,0.02977],[137,0.02959],[138,0.02967],[139,0.02995],[140,0.0298],[141,0.02964],[142,0.02966],[143,0.02985],[144,0.02972],[145,0.03003],[146,0.0296],[147,0.02913],[148,0.02967],[149,0.02947],[150,0.02969],[151,0.02953],[152,0.02905],[153,0.02935],[154,0.02966],[155,0.02933],[156,0.02943],[157,0.02974],[158,0.02956],[159,0.02945],[160,0.02958],[161,0.02937],[162,0.02994],[163,0.02952],[164,0.02956],[165,0.02956],[166,0.0293],[167,0.02901],[168,0.02973],[169,0.02918],[170,0.02943],[171,0.02921],[172,0.03024],[173,0.02964],[174,0.02986],[175,0.0296],[176,0.02965],[177,0.02984],[178,0.02941],[179,0.02963],[180,0.0293],[181,0.02957],[182,0.0292],[183,0.02933],[184,0.02973],[185,0.02911],[186,0.02903],[187,0.02947],[188,0.02933],[189,0.03007],[190,0.02921],[191,0.02946],[192,0.02904],[193,0.02912],[194,0.02982],[195,0.02966],[196,0.02967],[197,0.0288],[198,0.02941],[199,0.02953],[200,0.02931]]};
+const D = {"source":"chizkidd/ddpm-ddim and chizkidd/score-sde results/*.csv","eval":[{"sampler":"ddim-10","nfe":10,"fid":22.76,"is":7.38,"seconds":259},{"sampler":"ddim-20","nfe":20,"fid":17.01,"is":7.78,"seconds":263},{"sampler":"ddim-50","nfe":50,"fid":14.6,"is":7.85,"seconds":619},{"sampler":"ddim-100","nfe":100,"fid":13.35,"is":8.05,"seconds":1214},{"sampler":"ddpm-1000","nfe":1000,"fid":8.31,"is":8.27,"seconds":11898}],"loss_by_t":[{"epoch":5,"t_from":0,"t_to":100,"loss":0.189051},{"epoch":5,"t_from":100,"t_to":200,"loss":0.06388},{"epoch":5,"t_from":200,"t_to":300,"loss":0.035204},{"epoch":5,"t_from":300,"t_to":400,"loss":0.020836},{"epoch":5,"t_from":400,"t_to":500,"loss":0.011775},{"epoch":5,"t_from":500,"t_to":600,"loss":0.006057},{"epoch":5,"t_from":600,"t_to":700,"loss":0.002912},{"epoch":5,"t_from":700,"t_to":800,"loss":0.001437},{"epoch":5,"t_from":800,"t_to":900,"loss":0.000961},{"epoch":5,"t_from":900,"t_to":1000,"loss":0.000853},{"epoch":20,"t_from":0,"t_to":100,"loss":0.173733},{"epoch":20,"t_from":100,"t_to":200,"loss":0.059746},{"epoch":20,"t_from":200,"t_to":300,"loss":0.033217},{"epoch":20,"t_from":300,"t_to":400,"loss":0.019699},{"epoch":20,"t_from":400,"t_to":500,"loss":0.011019},{"epoch":20,"t_from":500,"t_to":600,"loss":0.005477},{"epoch":20,"t_from":600,"t_to":700,"loss":0.002354},{"epoch":20,"t_from":700,"t_to":800,"loss":0.000837},{"epoch":20,"t_from":800,"t_to":900,"loss":0.000325},{"epoch":20,"t_from":900,"t_to":1000,"loss":0.000201},{"epoch":200,"t_from":0,"t_to":100,"loss":0.163664},{"epoch":200,"t_from":100,"t_to":200,"loss":0.05635},{"epoch":200,"t_from":200,"t_to":300,"loss":0.031494},{"epoch":200,"t_from":300,"t_to":400,"loss":0.018946},{"epoch":200,"t_from":400,"t_to":500,"loss":0.010694},{"epoch":200,"t_from":500,"t_to":600,"loss":0.005325},{"epoch":200,"t_from":600,"t_to":700,"loss":0.002235},{"epoch":200,"t_from":700,"t_to":800,"loss":0.000715},{"epoch":200,"t_from":800,"t_to":900,"loss":0.000183},{"epoch":200,"t_from":900,"t_to":1000,"loss":4.5e-05}],"train":[[1,0.77418],[2,0.11612],[3,0.03844],[4,0.03656],[5,0.0357],[6,0.03452],[7,0.03393],[8,0.03357],[9,0.03344],[10,0.0329],[11,0.03341],[12,0.03327],[13,0.03282],[14,0.03225],[15,0.03239],[16,0.0324],[17,0.03211],[18,0.03191],[19,0.03196],[20,0.03185],[21,0.03156],[22,0.03185],[23,0.03182],[24,0.03187],[25,0.03116],[26,0.03157],[27,0.03196],[28,0.0311],[29,0.03208],[30,0.03101],[31,0.0309],[32,0.03111],[33,0.0317],[34,0.03121],[35,0.03112],[36,0.03145],[37,0.03053],[38,0.03064],[39,0.03047],[40,0.03099],[41,0.03071],[42,0.03096],[43,0.03066],[44,0.03027],[45,0.03065],[46,0.0305],[47,0.03048],[48,0.03071],[49,0.03049],[50,0.0304],[51,0.03001],[52,0.03005],[53,0.03019],[54,0.03088],[55,0.03026],[56,0.03029],[57,0.03055],[58,0.03019],[59,0.03038],[60,0.03042],[61,0.02998],[62,0.03048],[63,0.03021],[64,0.03025],[65,0.03041],[66,0.03006],[67,0.02984],[68,0.03041],[69,0.03025],[70,0.03012],[71,0.03052],[72,0.02971],[73,0.0301],[74,0.02981],[75,0.02986],[76,0.03037],[77,0.03007],[78,0.02977],[79,0.03039],[80,0.03042],[81,0.02987],[82,0.03047],[83,0.03028],[84,0.02994],[85,0.02993],[86,0.02956],[87,0.02994],[88,0.03044],[89,0.03],[90,0.03016],[91,0.03029],[92,0.03006],[93,0.03039],[94,0.03013],[95,0.02986],[96,0.03018],[97,0.03027],[98,0.03006],[99,0.02987],[100,0.02977],[101,0.02965],[102,0.02991],[103,0.0296],[104,0.02968],[105,0.02964],[106,0.03019],[107,0.03055],[108,0.02946],[109,0.03001],[110,0.02971],[111,0.02979],[112,0.02972],[113,0.02927],[114,0.03044],[115,0.03023],[116,0.02964],[117,0.03021],[118,0.02982],[119,0.02943],[120,0.02949],[121,0.02979],[122,0.02967],[123,0.02953],[124,0.03007],[125,0.02998],[126,0.02968],[127,0.02958],[128,0.02963],[129,0.02927],[130,0.02986],[131,0.03004],[132,0.02978],[133,0.02976],[134,0.02948],[135,0.02991],[136,0.02977],[137,0.02959],[138,0.02967],[139,0.02995],[140,0.0298],[141,0.02964],[142,0.02966],[143,0.02985],[144,0.02972],[145,0.03003],[146,0.0296],[147,0.02913],[148,0.02967],[149,0.02947],[150,0.02969],[151,0.02953],[152,0.02905],[153,0.02935],[154,0.02966],[155,0.02933],[156,0.02943],[157,0.02974],[158,0.02956],[159,0.02945],[160,0.02958],[161,0.02937],[162,0.02994],[163,0.02952],[164,0.02956],[165,0.02956],[166,0.0293],[167,0.02901],[168,0.02973],[169,0.02918],[170,0.02943],[171,0.02921],[172,0.03024],[173,0.02964],[174,0.02986],[175,0.0296],[176,0.02965],[177,0.02984],[178,0.02941],[179,0.02963],[180,0.0293],[181,0.02957],[182,0.0292],[183,0.02933],[184,0.02973],[185,0.02911],[186,0.02903],[187,0.02947],[188,0.02933],[189,0.03007],[190,0.02921],[191,0.02946],[192,0.02904],[193,0.02912],[194,0.02982],[195,0.02966],[196,0.02967],[197,0.0288],[198,0.02941],[199,0.02953],[200,0.02931]],"sde":{"fid":7.39,"is":8.38,"steps":1000,"samples":10000,"eval_seconds":23695,"train_hours":18.81,"train":[[1,0.78362],[2,0.15947],[3,0.08028],[4,0.07643],[5,0.07502],[6,0.07477],[7,0.07198],[8,0.07368],[9,0.0725],[10,0.07176],[11,0.07083],[12,0.0706],[13,0.07109],[14,0.06984],[15,0.07027],[16,0.06996],[17,0.0681],[18,0.06807],[19,0.06836],[20,0.06994],[21,0.06958],[22,0.06828],[23,0.06909],[24,0.06814],[25,0.0684],[26,0.06819],[27,0.06675],[28,0.06772],[29,0.06792],[30,0.06799],[31,0.067],[32,0.06671],[33,0.06676],[34,0.06634],[35,0.06616],[36,0.06676],[37,0.06659],[38,0.06562],[39,0.06616],[40,0.0664],[41,0.0667],[42,0.06581],[43,0.06649],[44,0.06695],[45,0.06721],[46,0.06498],[47,0.06554],[48,0.0655],[49,0.06562],[50,0.06557],[51,0.06447],[52,0.06536],[53,0.06578],[54,0.06733],[55,0.06597],[56,0.06551],[57,0.06591],[58,0.0665],[59,0.06545],[60,0.06483],[61,0.06502],[62,0.06607],[63,0.06554],[64,0.06433],[65,0.06605],[66,0.0652],[67,0.06454],[68,0.06376],[69,0.06525],[70,0.06598],[71,0.06477],[72,0.06552],[73,0.06537],[74,0.06593],[75,0.06662],[76,0.06568],[77,0.06388],[78,0.06355],[79,0.06411],[80,0.06486],[81,0.06393],[82,0.06396],[83,0.06451],[84,0.06523],[85,0.06373],[86,0.06503],[87,0.0656],[88,0.06495],[89,0.06524],[90,0.06563],[91,0.06568],[92,0.06438],[93,0.06483],[94,0.06485],[95,0.06442],[96,0.06381],[97,0.06539],[98,0.06447],[99,0.06448],[100,0.06508],[101,0.0642],[102,0.06399],[103,0.06352],[104,0.06476],[105,0.06313],[106,0.06506],[107,0.06375],[108,0.06395],[109,0.06519],[110,0.06326],[111,0.06465],[112,0.06354],[113,0.06302],[114,0.06451],[115,0.06425],[116,0.06335],[117,0.06439],[118,0.0644],[119,0.06354],[120,0.06421],[121,0.06407],[122,0.06423],[123,0.06339],[124,0.06526],[125,0.06488],[126,0.06376],[127,0.06488],[128,0.06341],[129,0.06348],[130,0.06409],[131,0.06235],[132,0.06427],[133,0.06396],[134,0.06398],[135,0.06265],[136,0.06413],[137,0.06388],[138,0.06267],[139,0.06243],[140,0.06325],[141,0.06409],[142,0.06424],[143,0.06334],[144,0.06491],[145,0.06419],[146,0.06414],[147,0.06404],[148,0.06399],[149,0.06409],[150,0.06239],[151,0.06325],[152,0.06397],[153,0.06438],[154,0.06367],[155,0.06373],[156,0.06316],[157,0.06366],[158,0.06453],[159,0.06467],[160,0.06483],[161,0.06396],[162,0.06487],[163,0.06305],[164,0.06511],[165,0.06291],[166,0.06335],[167,0.06287],[168,0.06365],[169,0.06461],[170,0.06244],[171,0.0655],[172,0.06245],[173,0.0633],[174,0.06328],[175,0.06222],[176,0.06504],[177,0.06289],[178,0.06411],[179,0.06308],[180,0.06322],[181,0.06407],[182,0.06376],[183,0.06408],[184,0.06158],[185,0.06339],[186,0.06204],[187,0.0635],[188,0.06382],[189,0.06235],[190,0.06349],[191,0.06394],[192,0.06342],[193,0.06368],[194,0.06315],[195,0.06261],[196,0.06384],[197,0.0632],[198,0.06292],[199,0.06319],[200,0.06257]]}};
 (function () {
 'use strict';
 const $ = (id) => document.getElementById(id);
@@ -468,11 +596,73 @@ function initReal() {
   lineChart($('trainChart'), [{ name: 'loss', color: 'var(--c-c)', nodots: true, pts: D.train.slice(1) }], { h: 240, xr: [0, 200], xticks: [0, 50, 100, 150, 200], xTitle: 'epoch', yfmt: (v) => fmt(v, 3) });
 }
 
+/* ---------- 5. SDEs ---------- */
+const KIND = { vp: ['VP', 'var(--c-c)'], subvp: ['sub-VP', 'var(--ink)'], ve: ['VE', 'var(--c-d)'] }, WHAT = {
+  vp: 'VP (variance preserving) shrinks the data while adding noise, so the total size stays about the same. It is the smooth version of the DDPM schedule in Tab 2.',
+  subvp: 'sub-VP shrinks the data exactly as VP does, but adds less noise on the way.',
+  ve: 'VE (variance exploding) never shrinks the data. It piles on noise until the data is lost in it, up to 50 times the size of the data. The view zooms out to keep the points in sight.' };
+let sk = 'vp', sd = 'spiral', sn = 200, ss = 1, sp = 1, sPlaying = false, P, Q, tru, sfl; const eff = {};
+const setup = (k, d) => { const e = DIFF.makeSDE(k), m = DIFF.dataset(d); return [e, (x, t) => DIFF.exactScore(m, e, x, t), DIFF.sampleData(m, N, DIFF.rng(900))]; };
+function runS(replay) {
+  const [e, score, t0] = setup(sk, sd), x0 = DIFF.normals(2 * N, DIFF.rng(ss)); tru = t0;
+  P = DIFF.sdeSample(score, e, x0, { steps: sn, r: DIFF.rng(ss + 50), frames: 100 }); Q = DIFF.odeSample(score, e, x0, { frames: true });
+  sfl = [1, 2, 3].reduce((t, s) => t + DIFF.slicedW2(DIFF.sampleData(DIFF.dataset(sd), N, DIFF.rng(910 + s)), t0), 0) / 3;
+  const a = DIFF.slicedW2(P.x, tru), b = DIFF.slicedW2(Q.x, tru);
+  $('sWhat').textContent = WHAT[sk]; $('sA').textContent = `Random, ${fmt(sn, 0)} steps`; $('sB').textContent = 'No randomness, ODE solver';
+  $('sK').innerHTML = kpi('a', fmt(a, 3), 'random: distance to true data') + kpi('b', fmt(b, 3), 'ODE: distance to true data') + kpi('', fmt(sfl, 3), 'true data against itself') + kpi('', `${fmt(P.nfe, 0)} vs ${fmt(Q.nfe, 0)}`, 'predictor calls, random vs ODE');
+  $('sNote').innerHTML = (a > 1.6 * Math.max(sfl, b) ? `With <b>${sn} random steps</b> the points miss the data. Each step uses one prediction for the whole jump, and the jumps are too long.` : `Both arrive at the same shape, though individual points end up in different places.`) + ` The ODE solver picks its own step sizes: here it took <b>${Q.frames.length - 2}</b> steps and <b>${Q.nfe}</b> predictor calls. With no randomness, each starting point has exactly one destination.`;
+  if (replay) { sp = still ? 1 : 0; sPlaying = !still; }
+  drawS(); drawStd(); drawEff();
+}
+function drawS() {
+  const e = DIFF.makeSDE(sk), t = 1 - sp, z = (q) => (sk === 've' ? 1 / Math.max(1, e.std(q)) : 1), view = (x, q) => x.map((v) => v * z(q));
+  [[P, 'cvS', '--c-a'], [Q, 'cvO', '--c-b']].forEach(([r, id, color]) => {
+    const i = at(r.frames, t), f = r.frames[i];
+    cloud($(id), [{ x: view(tru, f.t), color: '--muted', a: .3, r: 1.6 }, { x: view(f.x, f.t), color, a: .85 }], Array.from({ length: 5 }, (_, p) => r.frames.slice(0, i + 1).map((g) => [g.x[2 * p] * z(g.t), g.x[2 * p + 1] * z(g.t)])));
+  });
+  $('sPos').value = Math.round(sp * 1000); $('sT').textContent = sp >= 1 ? 'done' : 't = ' + t.toFixed(2); $('sPlay').textContent = sPlaying ? 'Pause' : 'Play';
+}
+let sLast = 0;
+function tickS(now) {
+  if (sPlaying && !$('p5').hidden) { sp = Math.min(1, sp + Math.min(.1, (now - sLast) / 6000)); if (sp >= 1) sPlaying = false; drawS(); }
+  sLast = now; requestAnimationFrame(tickS);
+}
+function drawStd() {
+  const ts = Array.from({ length: 101 }, (_, i) => i / 100);
+  lineChart($('stdChart'), Object.keys(KIND).map((k) => { const e = DIFF.makeSDE(k); return { name: KIND[k][0], color: KIND[k][1], width: k === sk ? 4 : 1.8, nodots: true, pts: ts.map((t) => [t, e.std(t)]).filter((p) => p[1] >= .005) }; }),
+    { w: 520, h: 270, ylog: true, xr: [0, 1], yr: [.005, 60], xticks: [0, .25, .5, .75, 1], xTitle: 'time t', yTitle: 'noise size', xfmt: (v) => fmt(v, 2), yfmt: (v) => fmt(v, 3) });
+}
+function drawEff() {
+  const key = sk + sd;
+  if (!eff[key]) {
+    const [e, score, t0] = setup(sk, sd), seeds = [1, 2, 3], run3 = (f) => { let c = 0, w = 0; seeds.forEach((s) => { const o = f(DIFF.normals(2 * N, DIFF.rng(s)), s); c += o.nfe / 3; w += DIFF.slicedW2(o.x, t0) / 3; }); return [c, w]; };
+    eff[key] = { a: [10, 20, 50, 100, 200].map((n) => run3((x, s) => DIFF.sdeSample(score, e, x, { steps: n, r: DIFF.rng(s + 50) }))), b: [.1, .01, .001, .00001].map((tol) => run3((x) => DIFF.odeSample(score, e, x, { tol }))) };
+  }
+  const { a, b } = eff[key];
+  $('effLab').textContent = `${KIND[sk][0]} noise. Distance to true data against predictor calls, averaged over three noise draws. Lower is better. Both scales are log.`;
+  lineChart($('effChart'), [{ name: 'random', color: 'var(--c-a)', pts: a }, { name: 'ODE', color: 'var(--c-b)', pts: b }], { w: 520, h: 270, xlog: true, ylog: true, xr: [10, 200], yr: [.02, 3.5], xticks: [10, 20, 50, 100, 200], xTitle: 'predictor calls per sample', yTitle: 'distance', endLabels: false, yfmt: (v) => fmt(v, 2),
+    overlay: ({ sy, m, w }) => `<line x1="${m.l}" x2="${w - m.r}" y1="${sy(sfl)}" y2="${sy(sfl)}" stroke="var(--ink)" stroke-dasharray="4 4" opacity=".6"/>` });
+  $('effNote').innerHTML = `With ${KIND[sk][0]} noise, 20 random steps leave a distance of <b>${a[1][1].toFixed(3)}</b> and 200 leave <b>${a[4][1].toFixed(3)}</b>. The ODE points use looser or tighter error limits, and the tightest one is the repo's setting. Given enough calls, all three kinds of noise reach the dashed line here, because the predictor is perfect. So this toy shows how the samplers behave, not which noise is best for real images.`;
+}
+function initS() {
+  const E = D.sde, drawE = () => { const v = +$('gE').value; $('vE').textContent = v; $('strip').style.backgroundPositionY = (v / 25 - 1) / 7 * 100 + '%'; $('strip').setAttribute('aria-label', `24 generated CIFAR-10 style pictures after epoch ${v}`); };
+  seg('sKind', (v) => { sk = v; runS(true); }); seg('sData', (v) => { sd = v; runS(true); }); seg('sSteps', (v) => { sn = +v; runS(true); });
+  $('sSeed').onclick = () => { ss++; runS(true); };
+  $('sPlay').onclick = () => { if (sp >= 1) sp = 0; sPlaying = !sPlaying; drawS(); };
+  $('sPos').oninput = (e) => { sp = +e.target.value / 1000; sPlaying = false; drawS(); };
+  $('gE').addEventListener('input', drawE); drawE();
+  $('rK').innerHTML = kpi('b', E.fid.toFixed(2), `FID on ${fmt(E.samples, 0)} pictures, lower is better`) + kpi('', E.is.toFixed(2), 'Inception Score, higher is better') + kpi('', fmt(E.train_hours, 1) + ' h', 'training on one L4 GPU') + kpi('', fmt(E.eval_seconds / 3600, 1) + ' h', `sampling at ${fmt(E.steps, 0)} steps, plus scoring`);
+  lineChart($('sdeLoss'), [{ name: 'loss', color: 'var(--c-c)', nodots: true, pts: E.train.slice(4) }], { w: 520, h: 250, xr: [0, 200], xticks: [0, 50, 100, 150, 200], xTitle: 'epoch', yfmt: (v) => fmt(v, 3) });
+  const at25 = E.train[24][1], end = E.train[199][1], dd = D.eval.find((r) => r.nfe === 1000);
+  $('rNote').innerHTML = `The loss moves only from <b>${at25.toFixed(3)}</b> at epoch 25 to <b>${end.toFixed(3)}</b> at epoch 200, so look at the pictures too. The FID of <b>${E.fid.toFixed(2)}</b> is a little better than the DDPM model in Tab 4 (<b>${dd.fid.toFixed(2)}</b>), but that is not a test of the noise: this network has 62.9M parameters against 35.7M, and each was trained once. The paper reports 2.61 for this setup, using 50,000 pictures and about 17 times as many training steps.`;
+  runS(true); requestAnimationFrame((t) => { sLast = t; tickS(t); });
+}
+
 /* ---------- boot ---------- */
 run(true); requestAnimationFrame((t) => { last = t; tick(t); });
-const inits = { p2: initSched, p3: initG, p4: initReal }, redraw = { p1: draw, p2: drawT, p3: drawG }, done = {};
+const inits = { p2: initSched, p3: initG, p4: initReal, p5: initS }, redraw = { p1: draw, p2: drawT, p3: drawG, p5: drawS }, done = {};
 let cur = 'p1';
-if (window.mlViz) window.mlViz.initTabs({ tablistId: 'tabs', slugs: { p1: 'samplers', p2: 'schedule', p3: 'guidance', p4: 'cifar10' }, onSelect: (p) => { cur = p; if (inits[p] && !done[p]) { done[p] = true; inits[p](); } else redraw[p]?.(); } });
+if (window.mlViz) window.mlViz.initTabs({ tablistId: 'tabs', slugs: { p1: 'samplers', p2: 'schedule', p3: 'guidance', p4: 'cifar10', p5: 'sde' }, onSelect: (p) => { cur = p; if (inits[p] && !done[p]) { done[p] = true; inits[p](); } else redraw[p]?.(); } });
 const again = () => redraw[cur]?.();
 window.addEventListener('resize', again);
 new MutationObserver(again).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
