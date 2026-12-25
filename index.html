@@ -51,6 +51,16 @@
       <p>Send the same noise through both samplers, change the step count and spacing, push classifier-free guidance too far, and compare with FID measured on a CIFAR-10 model trained from scratch.</p>
       <span class="badge measured">measured</span> <span class="badge simulated">computed live</span>
     </a>
+    <a class="card vcard" href="qlora/">
+      <div class="tag">Fine-tuning</div><h2>QLoRA: Fine-tuning in 4 Bits</h2>
+      <p>Round weights to 16 levels, squeeze an update into a few directions, and count what fits on a GPU. Then see where a real Llama 3.2 3B run stopped learning and started memorising.</p>
+      <span class="badge measured">measured</span> <span class="badge simulated">computed live</span>
+    </a>
+    <a class="card vcard" href="masked-autoencoder/">
+      <div class="tag">Vision</div><h2>Masked Autoencoders</h2>
+      <p>Hide 75% of an image and compare what a ViT-B fills in with a simple average of nearby pixels. Find out how much is borrowed from the answer, and whether pretraining paid off.</p>
+      <span class="badge measured">measured</span> <span class="badge published">formula</span>
+    </a>
     <a class="card vcard" href="moe-routing/">
       <div class="tag">Architectures</div><h2>Mixture-of-Experts Routing &amp; Capacity</h2>
       <p>Watch top-k tokens overflow expert capacity buffers, compare router collapse against Switch aux loss and DeepSeek aux-loss-free bias, and explore active vs total serving memory.</p>

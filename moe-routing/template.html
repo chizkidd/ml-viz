@@ -403,11 +403,11 @@
       svg += `<line x1="${m.l}" x2="${W - m.r}" y1="${yCap.toFixed(1)}" y2="${yCap.toFixed(1)}" stroke="var(--warn)" stroke-width="2.2" stroke-dasharray="6 4"/>`;
       svg += `<text x="${W - m.r + 5}" y="${(yCap + 3.5).toFixed(1)}" class="num lbl-halo" style="fill:var(--warn);font-weight:700">cap ${res1.capacity}</text>`;
       if (Math.abs(yMean - yCap) >= 13) {
-        svg += `<text x="${W - m.r + 5}" y="${(yMean + 3.5).toFixed(1)}" class="num lbl-halo" style="font-size:9.5px">avg ${res1.meanDemand.toFixed(1)}</text>`;
+        svg += `<text x="${W - m.r + 5}" y="${(yMean + 3.5).toFixed(1)}" class="num lbl-halo" style="font-size:9.5px">avg ${+res1.meanDemand.toFixed(1)}</text>`;
       }
       svg += `<text x="${W - m.r}" y="13" text-anchor="end" style="font-size:11px"><tspan style="fill:var(--warn);font-weight:700">capacity = ${res1.capacity} slots (C = ${res1.capacityFactor.toFixed(2)})</tspan><tspan>  &middot;  ideal mean ${res1.meanDemand.toFixed(1)}</tspan></text>`;
     } else {
-      svg += `<text x="${W - m.r + 5}" y="${(yMean + 3.5).toFixed(1)}" class="num lbl-halo" style="font-size:9.5px">avg ${res1.meanDemand.toFixed(1)}</text>`;
+      svg += `<text x="${W - m.r + 5}" y="${(yMean + 3.5).toFixed(1)}" class="num lbl-halo" style="font-size:9.5px">avg ${+res1.meanDemand.toFixed(1)}</text>`;
       svg += `<text x="${W - m.r}" y="13" text-anchor="end" style="font-size:11px"><tspan style="fill:var(--good);font-weight:700">Dropless MoE (no fixed capacity cutoff)</tspan><tspan>  &middot;  ideal mean ${res1.meanDemand.toFixed(1)}</tspan></text>`;
     }
     $('c1a').innerHTML = svg;
@@ -786,7 +786,7 @@
     for (let exp = yLo; exp <= yHi; exp++) {
       const val = Math.pow(10, exp);
       const yy = syB(val);
-      const lbl = val >= 1 ? `${val} GB` : `${Math.round(val * 1000)} MB`;
+      const lbl = val >= 1000 ? `${val / 1000} TB` : val >= 1 ? `${val} GB` : `${Math.round(val * 1000)} MB`;
       svgB += `<line class="grid-l" x1="${pad.l}" x2="${W - pad.r}" y1="${yy.toFixed(1)}" y2="${yy.toFixed(1)}"/>`;
       svgB += `<text x="${pad.l - 6}" y="${(yy + 3.5).toFixed(1)}" text-anchor="end">${lbl}</text>`;
     }

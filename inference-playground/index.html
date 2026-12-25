@@ -386,7 +386,7 @@ function barChart(svg, groups, { w = 520, h = 230, fmtV = (v) => fmt(v, 0), yTit
   svg.innerHTML = body; svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
 }
 function lineChart(svg, series, { w = 900, h = 340, xlog = false, ylog = false, xticks, yfmt = (v) => fmt(v, 0), xfmt = (v) => fmt(v, 0), xTitle = '', yTitle = '', extra = '', overlay = '', xr, yr } = {}) {
-  const m = { l: 56, r: 118, t: 16, b: 40 }, all = series.flatMap((s) => s.pts);
+  const m = { l: 56, r: 118, t: 26, b: 40 }, all = series.flatMap((s) => s.pts);
   const xs = all.map((p) => p[0]), ys = all.map((p) => p[1]).filter((v) => v > 0 || !ylog);
   const x0 = xr ? xr[0] : Math.min(...xs), x1 = xr ? xr[1] : Math.max(...xs);
   const y0 = yr ? yr[0] : (ylog ? Math.min(...ys) / 1.5 : 0), y1 = yr ? yr[1] : Math.max(...ys) * (ylog ? 1.6 : 1.1);

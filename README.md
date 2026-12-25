@@ -8,6 +8,8 @@ Interactive explainers for ML, RL, optimization, architectures, speech, and LLM 
 | `speculative-decoding/` | Token-by-token draft/verify/rollback, the exact speedup law `E[tokens]/(k·c + v)`, and real T4 measurements from [mini-vllm](https://github.com/chizkidd/mini-vllm) Stages 6–11 showing why int8 and speculation fail to multiply. | ready |
 | `flashattention-tiling/` | Tile-by-tile FlashAttention with online softmax, verified against naive attention in the browser. Single file. | ready |
 | `diffusion-sampling/` | DDPM vs DDIM from the same noise with an exact 2D noise predictor, step count and spacing, the noise schedule, classifier-free guidance, and FID/IS measured on a CIFAR-10 model from [ddpm-ddim](https://github.com/chizkidd/ddpm-ddim). | ready |
+| `qlora/` | NF4 rounding against evenly spaced levels, low-rank updates, a memory calculator for four Llama sizes, and a real Llama 3.2 3B run (held-out loss, overfitting by pass, before/after answers) from [qlora](https://github.com/chizkidd/qlora). | ready |
+| `masked-autoencoder/` | Real ViT-B reconstructions of CIFAR-10 images against a no-learning baseline, what the pictures borrow from the answer, encoder/decoder cost by masking ratio, and accuracy against GPU hours from [masked-autoencoder](https://github.com/chizkidd/masked-autoencoder). | ready |
 | `moe-routing/` | Sparse top-k routing &amp; capacity overflow (dropped tokens), router collapse vs Switch aux loss vs DeepSeek-V3 aux-loss-free bias, and active vs total serving memory roofline. | ready |
 | `muon-optimizers/` | Step-by-step quintic Newton-Schulz orthogonalization with exact singular values, SGD/Momentum/AdamW/Muon comparison on ill-conditioned matrices, and MuonClip per-head QK-logit clipping. | ready |
 | `igbo-tone-loss/` | Tone and dot-below mark probe on 21 single-speaker clips with inline audio, acoustic/export-chain audit metadata, language-based `analysis_group`s + Historical toggle, 8-class base-letter-aware alignment (`0/32` headline + alignment ambiguity), Levenshtein CER/WER profiles, and exact DP resample distributions + LOO ranges. Data from [omniASR-igbo-blindspots](https://huggingface.co/datasets/Chiz/omniASR-igbo-blindspots) / [igbo-asr-tonal-evaluation](https://github.com/chizkidd/igbo-asr-tonal-evaluation). | ready |
@@ -24,19 +26,29 @@ Every page loads `shared/theme.css` and `shared/ui.js` (persisted dark/light the
 ## Build & verify everything
 
 ```bash
-sh scripts/check.sh                # rebuilds all pages and runs all 9 test suites
+sh scripts/check.sh                # rebuilds all pages and runs all 11 test suites
 sh scripts/check.sh --check-clean  # also fails if generated index.html drifted (run in CI)
 ```
 
 Requires `python3`, `node`, and `numpy` (for the `td-lambda` Node-vs-NumPy cross-check).
 
+```bash
+python3 -m pip install playwright==1.66.1 && python3 -m playwright install chromium   # once
+python3 scripts/browser_check.py                 # every page, about a minute
+python3 scripts/browser_check.py qlora td-lambda # only these
+```
+
+This opens every page in a real browser (light, dark and phone width), presses every control, and fails on errors, `NaN`, sideways scrolling, cut-off controls and overlapping chart labels. Both run in CI. Add `data-check-ok` to an element that shows `NaN` on purpose.
+
 ## Extracting measured data
 - **`inference-playground/`**: `python3 inference-playground/extract_data.py /path/to/mini-vllm/results > inference-playground/data.json && python3 inference-playground/build.py`
 - **`speculative-decoding/`**: `python3 speculative-decoding/extract_data.py /path/to/mini-vllm/results > speculative-decoding/data.json && python3 speculative-decoding/build.py`
 - **`diffusion-sampling/`**: `python3 diffusion-sampling/extract_data.py /path/to/ddpm-ddim > diffusion-sampling/data.json && python3 diffusion-sampling/build.py`
+- **`qlora/`**: `python3 qlora/extract_data.py /path/to/qlora > qlora/data.json && python3 qlora/build.py`
+- **`masked-autoencoder/`** (needs `numpy` and `pillow`): `python3 masked-autoencoder/extract_data.py /path/to/masked-autoencoder > masked-autoencoder/data.json && python3 masked-autoencoder/build.py`
 - **`igbo-tone-loss/`**: `python3 igbo-tone-loss/extract_data.py /path/to/igbo-asr-tonal-evaluation-research > igbo-tone-loss/data.json && python3 igbo-tone-loss/build.py`
 
 Every builder also supports `--inline` (`python3 <folder>/build.py --inline`) to write a single standalone `index.inline.html` with `shared/theme.css` and `shared/ui.js` inlined.
 
 ## Adding a visualization
-Create a folder, link `../shared/theme.css` and `../shared/ui.js`, reuse the tokens (`--c-a`, `--c-b`, badges, tabs, cards), add a card to the root `index.html`, and wire its build/test into `scripts/check.sh`.
+Create a folder, link `../shared/theme.css` and `../shared/ui.js`, reuse the tokens (`--c-a`, `--c-b`, badges, tabs, cards), add a card to the root `index.html`, and wire its build/test into `scripts/check.sh` (the browser check finds new pages by itself).

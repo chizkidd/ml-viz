@@ -191,10 +191,10 @@
         <div class="ctl" style="min-width:auto"><label>Group</label><div class="seg" id="exGrpSeg"></div></div>
         <div class="ctl" style="min-width:auto"><label>Mark family</label><div class="seg" id="exFamSeg"><button data-v="all" aria-pressed="true">All marks</button><button data-v="tone" aria-pressed="false">Tone only</button><button data-v="dot" aria-pressed="false">Dot-below</button></div></div>
       </div>
-      <div class="grid kpis" id="exK"></div>
+      <div class="grid kpis" id="exK" data-check-ok></div>
       <div style="overflow-x:auto;margin-top:10px"><svg class="chart" style="min-width:560px" id="exSvg" role="img" aria-label="Exact resample distribution PMF"></svg></div>
       <div class="legend"><span><i style="background:var(--c-c)"></i>exact resample probability mass</span><span><i style="background:var(--c-a)"></i>point estimate</span><span><i style="background:var(--good);opacity:.35"></i>leave-one-clip-out (LOO) range</span></div>
-      <div class="callout" id="exNote" style="margin-top:10px"></div>
+      <div class="callout" id="exNote" data-check-ok style="margin-top:10px"></div>
     </div>
     <div class="card">
       <div class="row-head"><h2>Does character error rate see tone loss?</h2>

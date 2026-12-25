@@ -107,11 +107,12 @@ h3 { font-size: .95rem; margin: 0 0 4px; }
 /* cards */
 .card { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--shadow); padding: 16px; }
 .card + .card { margin-top: 14px; }
+.grid > .card + .card { margin-top: 0; }
 .grid { display: grid; gap: 14px; }
 .grid.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .grid.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .grid.kpis { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
-@media (max-width: 760px) { .grid.two, .grid.three { grid-template-columns: 1fr; } }
+@media (max-width: 760px) { .grid.two, .grid.three { grid-template-columns: minmax(0, 1fr); } }
 
 .kpi { background: var(--surface-2); border-radius: 10px; padding: 10px 12px; }
 .kpi .v { font: 700 1.5rem/1.1 var(--mono); letter-spacing: -.02em; }
@@ -131,6 +132,7 @@ select, .btn { font: 600 14px var(--sans); background: var(--surface); color: va
 .btn { cursor: pointer; }
 .btn.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
 .seg { display: inline-flex; max-width: 100%; overflow-x: auto; border: 1px solid var(--line); border-radius: 9px; }
+.ctl .seg { align-self: flex-start; }
 .seg button { white-space: nowrap; }
 .seg button { font: 600 13px var(--sans); background: var(--surface); color: var(--ink); border: 0; padding: 8px 12px; cursor: pointer; }
 .seg button + button { border-left: 1px solid var(--line); }
