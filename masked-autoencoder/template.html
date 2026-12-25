@@ -1,0 +1,257 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Masked Autoencoders: Learning by Filling Gaps</title>
+<meta name="description" content="Hide most of an image, see what a masked autoencoder fills back in, find out how much of that picture is borrowed from the answer, and check whether pretraining paid off.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Masked Autoencoders: Learning by Filling Gaps — ml-viz">
+<meta property="og:description" content="Real CIFAR-10 reconstructions from a ViT-B, compared with simple guesses, plus measured accuracy against training time.">
+<meta property="og:url" content="https://chizkidd.github.io/ml-viz/masked-autoencoder/">
+<meta name="twitter:card" content="summary">
+<!--__THEME__-->
+<style>
+  .row-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 8px; }
+  canvas.px { width: 100%; aspect-ratio: 1; image-rendering: pixelated; display: block; border-radius: 8px; background: var(--surface-2); }
+  .thumbs { display: flex; flex-wrap: wrap; gap: 8px; }
+  .thumbs button { padding: 3px; border: 2px solid transparent; border-radius: 10px; background: none; cursor: pointer; width: 60px; }
+  .thumbs button[aria-pressed="true"] { border-color: var(--accent); }
+  .views { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; margin-top: 12px; }
+  .views h3 { margin: 6px 0 2px; font-size: .92rem; }
+  .views .none { aspect-ratio: 1; display: grid; place-items: center; text-align: center; border: 1px dashed var(--line); border-radius: 8px; padding: 10px; }
+  .own[hidden], .views [hidden] { display: none; }
+  @media (max-width: 760px) { .views { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+</style>
+<!--__UI__-->
+</head>
+<body>
+<div class="wrap">
+  <div class="topbar">
+    <a href="../">&larr; ml-viz</a>
+    <span class="sp"></span>
+    <a href="https://github.com/chizkidd/masked-autoencoder" target="_blank" rel="noopener">masked-autoencoder repo</a>
+    <button class="btn" id="themeBtn" type="button" aria-label="Toggle dark mode">Theme</button>
+  </div>
+  <h1>Masked Autoencoders: Learning by Filling Gaps</h1>
+  <p class="lede">Hide three quarters of an image and train a network to fill it back in. No labels needed. The hope is that a network that can fill the gaps has learned what images look like, and will then learn to classify them faster. Everything tagged <span class="badge measured">measured</span> is from my ViT-B on CIFAR-10, <a href="https://github.com/chizkidd/masked-autoencoder" target="_blank" rel="noopener">masked-autoencoder</a>.</p>
+
+  <div class="tabs" role="tablist" id="tabs">
+    <button class="tab" role="tab" aria-selected="true" data-p="p1">1. Hide and rebuild</button>
+    <button class="tab" role="tab" aria-selected="false" data-p="p2">2. How good is it?</button>
+    <button class="tab" role="tab" aria-selected="false" data-p="p3">3. Why hide so much?</button>
+    <button class="tab" role="tab" aria-selected="false" data-p="p4">4. Did it pay off?</button>
+  </div>
+
+  <section class="panel" id="p1">
+    <div class="card">
+      <div class="row-head"><div><h2>Fill in the gaps <span class="badge measured">real model output</span></h2>
+        <div class="small">Each image is cut into 64 patches of 4 by 4 pixels. The encoder only ever sees the patches left showing.</div></div></div>
+      <div class="thumbs" id="thumbs"></div>
+      <div class="controls" style="margin-top:12px">
+        <div class="ctl" style="min-width:auto"><label>Hidden patches</label><div class="seg" id="cMode"><button data-v="model" aria-pressed="true" type="button">As the model saw it</button><button data-v="own" aria-pressed="false" type="button">Choose your own</button></div></div>
+        <div class="ctl own" hidden><label for="cR">Share hidden <span class="val" id="vR"></span></label><input type="range" id="cR" min="0.1" max="0.95" step="0.05" value="0.75"></div>
+        <div class="own" hidden><button class="btn" id="shuffle" type="button">Hide different patches</button></div>
+      </div>
+      <div class="views">
+        <div><canvas class="px" width="32" height="32" id="vO" role="img" aria-label="Original image"></canvas><h3>Original</h3></div>
+        <div><canvas class="px" width="32" height="32" id="vM" role="img" aria-label="Image with patches hidden"></canvas><h3>What the encoder sees</h3><div class="small" id="tM"></div></div>
+        <div><canvas class="px" width="32" height="32" id="vP" role="img" aria-label="Model reconstruction"></canvas><div class="none small" id="nP" hidden>The repo has saved model output for the 75% masks only.</div><h3 style="color:var(--c-b)">Model's picture</h3><div class="small" id="tP"></div></div>
+        <div><canvas class="px" width="32" height="32" id="vN" role="img" aria-label="Average of nearby visible pixels"></canvas><h3 style="color:var(--c-a)">Average of nearby pixels</h3><div class="small" id="tN"></div></div>
+        <div><canvas class="px" width="32" height="32" id="vF" role="img" aria-label="Each hidden patch at its own true brightness"></canvas><h3>Only what is borrowed</h3><div class="small">from the answer</div></div>
+      </div>
+      <div class="callout" id="note1" style="margin-top:14px"></div>
+    </div>
+  </section>
+
+  <section class="panel" id="p2" hidden>
+    <div class="card">
+      <h2>How much hidden detail comes back? <span class="badge measured">measured on 8 images</span></h2>
+      <div class="small">Correlation between the filled and true pixels inside each hidden patch: 1 is perfect, 0 is no better than a flat patch. Overall brightness and contrast cannot change this score, so the borrowed numbers do not help.</div>
+      <svg class="chart" id="corrChart" style="margin-top:10px" role="img" aria-label="Correlation with hidden detail for each image"></svg>
+      <div class="legend"><span><i style="background:var(--c-b)"></i>model</span><span><i style="background:var(--c-a)"></i>average of nearby pixels, no learning</span></div>
+      <div class="callout" id="corrNote" style="margin-top:10px"></div>
+    </div>
+    <div class="card">
+      <h2>Loss while pretraining <span class="badge measured">measured</span></h2>
+      <div class="small">Squared error on hidden patches, after scaling each patch by its own true brightness and contrast. The dashed line is a model that always answers with a flat patch.</div>
+      <svg class="chart" id="lossChart" role="img" aria-label="Pretraining loss by epoch"></svg>
+      <div class="callout" id="lossNote" style="margin-top:10px"></div>
+    </div>
+  </section>
+
+  <section class="panel" id="p3" hidden>
+    <div class="card">
+      <h2>The encoder skips what it cannot see <span class="badge published">formula</span></h2>
+      <div class="small">Work for one image, in billions of multiply-adds, from the layer shapes: a 12-block, 768-wide encoder on the visible patches and an 8-block, 512-wide decoder on all of them.</div>
+      <div class="controls" style="margin-top:12px">
+        <div class="ctl" style="min-width:min(300px,100%)"><label for="kR">Share hidden <span class="val" id="wR"></span></label><input type="range" id="kR" min="0" max="0.95" step="0.05" value="0.75"></div>
+        <div class="ctl" style="min-width:auto"><label>Image</label><div class="seg" id="kP"><button data-v="64" aria-pressed="true" type="button">CIFAR, 64 patches</button><button data-v="196" aria-pressed="false" type="button">ImageNet, 196 patches</button></div></div>
+      </div>
+      <div class="grid kpis" id="kK"></div>
+      <svg class="chart" id="costChart" style="margin-top:12px" role="img" aria-label="Encoder and decoder work against share hidden"></svg>
+      <div class="callout" id="costNote" style="margin-top:10px"></div>
+    </div>
+  </section>
+
+  <section class="panel" id="p4" hidden>
+    <div class="card">
+      <h2>Accuracy against GPU time <span class="badge measured">measured</span></h2>
+      <div class="small">CIFAR-10 test accuracy, same ViT-B, one L4 GPU, one seed each. The pretrained runs start late because pretraining is charged to them.</div>
+      <div class="controls" style="margin-top:12px"><div class="ctl" style="min-width:auto"><label>Charge for pretraining</label><div class="seg" id="aP"><button data-v="1" aria-pressed="true" type="button">Yes</button><button data-v="0" aria-pressed="false" type="button">No, reuse it for free</button></div></div></div>
+      <svg class="chart" id="accChart" role="img" aria-label="Test accuracy against GPU hours for three recipes"></svg>
+      <div class="legend"><span><i style="background:var(--c-b)"></i>pretrain, then fine-tune</span><span><i style="background:var(--c-a)"></i>train from scratch</span><span><i style="background:var(--c-c)"></i>pretrain, then a linear layer on frozen features</span></div>
+      <div style="overflow-x:auto;margin-top:10px"><table class="t" id="accTable"></table></div>
+      <div class="callout" id="accNote" style="margin-top:10px"></div>
+    </div>
+    <div class="card">
+      <h2>Is the gap real?</h2>
+      <div id="gapNote"></div>
+    </div>
+  </section>
+
+  <footer class="site">Images, masks and reconstructions are read back from the saved output of <a href="https://github.com/chizkidd/masked-autoencoder" target="_blank" rel="noopener">chizkidd/masked-autoencoder</a> after 200 epochs of pretraining, at 8 bits per colour. CIFAR-10 images by Krizhevsky, Nair and Hinton. Method: He et al., <a href="https://arxiv.org/abs/2111.06377" target="_blank" rel="noopener">Masked Autoencoders Are Scalable Vision Learners</a>.</footer>
+</div>
+<script>
+/*__SIM__*/
+</script>
+<script>
+const D = /*__DATA__*/;
+(function () {
+'use strict';
+const $ = (id) => document.getElementById(id);
+const fmt = (x, d = 1) => (x == null ? 'n/a' : Number(x).toLocaleString('en-US', { maximumFractionDigits: d, minimumFractionDigits: 0 }));
+const pct = (x) => (100 * x).toFixed(1) + '%';
+const kpi = (cls, v, l) => `<div class="kpi ${cls || ''}"><div class="v">${v}</div><div class="l">${l}</div></div>`;
+if (window.mlViz) window.mlViz.initTheme('themeBtn');
+/* ---------- tiny chart helpers ---------- */
+function niceTicks(lo, hi, n = 5) {
+  const span = hi - lo, raw = span / n, mag = Math.pow(10, Math.floor(Math.log10(raw)));
+  const step = [1, 2, 2.5, 5, 10].map((m) => m * mag).find((s) => span / s <= n + 1) || mag * 10;
+  const out = []; for (let v = Math.ceil(lo / step) * step; v <= hi + 1e-9; v += step) out.push(+v.toFixed(10)); return out;
+}
+function logTicks(lo, hi) {
+  const out = []; for (let e = Math.floor(Math.log10(lo)); e <= Math.ceil(Math.log10(hi)); e++)
+    for (const m of [1, 2, 5]) { const v = m * Math.pow(10, e); if (v >= lo * 0.999 && v <= hi * 1.001) out.push(v); }
+  return out;
+}
+function scale(lo, hi, a, b, log) {
+  if (log) { const l0 = Math.log(lo), l1 = Math.log(hi); return (v) => a + (Math.log(v) - l0) / (l1 - l0) * (b - a); }
+  return (v) => a + (v - lo) / (hi - lo) * (b - a);
+}
+function barChart(svg, groups, { w = 520, h = 230, fmtV = (v) => fmt(v, 0), yTitle = '', max } = {}) {
+  const m = { l: 44, r: 10, t: 26, b: 34 }, vals = groups.flatMap((g) => g.bars.map((b) => b.v || 0));
+  const top = max || Math.max(...vals) * 1.12, y = scale(0, top, h - m.b, m.t, false), ticks = niceTicks(0, top, 4);
+  const gw = (w - m.l - m.r) / groups.length, nb = groups[0].bars.length, bw = Math.min(34, (gw - 12) / nb);
+  let body = '';
+  ticks.forEach((t) => { body += `<line class="grid-l" x1="${m.l}" x2="${w - m.r}" y1="${y(t)}" y2="${y(t)}"/><text x="${m.l - 6}" y="${y(t) + 4}" text-anchor="end">${fmt(t, t < 10 ? 1 : 0)}</text>`; });
+  groups.forEach((g, i) => {
+    const cx = m.l + gw * (i + .5), x0 = cx - bw * nb / 2;
+    g.bars.forEach((b, j) => {
+      const bx = x0 + j * bw, bh = Math.max(0, y(0) - y(b.v || 0));
+      body += `<rect x="${bx + 1}" y="${y(b.v || 0)}" width="${bw - 2}" height="${bh}" rx="3" fill="${b.color}"><title>${g.label} ${b.name || ''}: ${fmtV(b.v)}</title></rect>`;
+      if (b.v != null) body += `<text x="${bx + bw / 2}" y="${Math.max(m.t + 2, y(b.v) - 4)}" text-anchor="middle" class="lbl-strong lbl-halo" style="font-size:10px">${fmtV(b.v)}</text>`;
+    });
+    body += `<text x="${cx}" y="${h - 14}" text-anchor="middle">${g.label}</text>`;
+  });
+  if (yTitle) body += `<text x="4" y="10">${yTitle}</text>`;
+  svg.innerHTML = body; svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
+}
+function lineChart(svg, series, { w = 900, h = 340, xlog = false, ylog = false, xticks, yfmt = (v) => fmt(v, 0), xfmt = (v) => fmt(v, 0), xTitle = '', yTitle = '', extra = '', overlay = '', xr, yr, endLabels = true } = {}) {
+  const m = { l: 56, r: 118, t: 26, b: 40 }, all = series.flatMap((s) => s.pts);
+  const xs = all.map((p) => p[0]), ys = all.map((p) => p[1]).filter((v) => v > 0 || !ylog);
+  const x0 = xr ? xr[0] : Math.min(...xs), x1 = xr ? xr[1] : Math.max(...xs);
+  const y0 = yr ? yr[0] : (ylog ? Math.min(...ys) / 1.5 : 0), y1 = yr ? yr[1] : Math.max(...ys) * (ylog ? 1.6 : 1.1);
+  const sx = scale(x0, x1, m.l, w - m.r, xlog), sy = scale(y0, y1, h - m.b, m.t, ylog);
+  let b = '';
+  (ylog ? logTicks(y0, y1) : niceTicks(y0, y1, 5)).forEach((t) => { b += `<line class="grid-l" x1="${m.l}" x2="${w - m.r}" y1="${sy(t)}" y2="${sy(t)}"/><text x="${m.l - 6}" y="${sy(t) + 4}" text-anchor="end">${yfmt(t)}</text>`; });
+  (xticks || niceTicks(x0, x1, 6)).forEach((t) => { b += `<line class="axis" x1="${sx(t)}" x2="${sx(t)}" y1="${h - m.b}" y2="${h - m.b + 4}"/><text x="${sx(t)}" y="${h - m.b + 17}" text-anchor="middle">${xfmt(t)}</text>`; });
+  b += `<line class="axis" x1="${m.l}" x2="${w - m.r}" y1="${h - m.b}" y2="${h - m.b}"/>`;
+  if (xTitle) b += `<text x="${(m.l + w - m.r) / 2}" y="${h - 4}" text-anchor="middle">${xTitle}</text>`;
+  if (yTitle) b += `<text x="4" y="11">${yTitle}</text>`;
+  b += extra ? extra({ sx, sy, m, w, h }) : '';
+  series.forEach((s) => {
+    const d = s.pts.map((p, i) => `${i ? 'L' : 'M'}${sx(p[0]).toFixed(1)},${sy(p[1]).toFixed(1)}`).join(' ');
+    b += `<path d="${d}" fill="none" stroke="${s.color}" stroke-width="${s.width || 2.4}" ${s.dash ? `stroke-dasharray="${s.dash}"` : ''} stroke-linejoin="round" stroke-linecap="round"/>`;
+    if (!s.nodots) s.pts.forEach((p) => { b += `<circle cx="${sx(p[0])}" cy="${sy(p[1])}" r="3.6" fill="${s.color}"><title>${s.name}: x=${xfmt(p[0])}, y=${yfmt(p[1])}</title></circle>`; });
+  });
+  b += overlay ? overlay({ sx, sy, m, w, h }) : '';
+  const ends = series.filter((s) => endLabels && s.name && s.pts.length).map((s) => { const l = s.pts[s.pts.length - 1]; return { s, x: sx(l[0]) + 8, y: sy(l[1]) + 4 }; }).sort((a, c) => a.y - c.y);
+  for (let i = 1; i < ends.length; i++) if (ends[i].y - ends[i - 1].y < 14) ends[i].y = ends[i - 1].y + 14;
+  ends.forEach((e) => { b += `<text x="${e.x}" y="${e.y}" class="lbl-halo" style="fill:${e.s.color};font-weight:600">${e.s.name}</text>`; });
+  svg.innerHTML = b; svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
+}
+const seg = (id, fn) => $(id).querySelectorAll('button').forEach((b) => b.onclick = () => { $(id).querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); fn(b.dataset.v); });
+const imgs = MAE.decode(D.images), recon = MAE.decode(D.recon), masks = D.masks.map((s) => [...s].map(Number));
+const NAMES = ['cat', 'ship', 'ship', 'plane', 'frog', 'frog', 'car', 'frog'];
+function paint(cv, img) {
+  const g = cv.getContext('2d'), o = g.createImageData(32, 32);
+  for (let i = 0; i < 1024; i++) { for (let c = 0; c < 3; c++) o.data[4 * i + c] = Math.round(img[3 * i + c]); o.data[4 * i + 3] = 255; }
+  g.putImageData(o, 0, 0);
+}
+
+/* ---------- 1. hide and rebuild ---------- */
+let who = 0, own = false, seed = 1;
+$('thumbs').innerHTML = NAMES.map((n, i) => `<button type="button" aria-pressed="${i === 0}" aria-label="Image ${i + 1}, ${n}"><canvas class="px" width="32" height="32"></canvas></button>`).join('');
+$('thumbs').querySelectorAll('button').forEach((b, i) => { paint(b.firstChild, imgs[i]); b.onclick = () => { who = i; $('thumbs').querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); draw1(); }; });
+function draw1() {
+  const x = imgs[who], ratio = +$('cR').value, m = own ? MAE.randomMask(ratio, 100 * who + seed) : masks[who], vis = m.filter((v) => !v).length, nf = MAE.neighbourFill(x, m), sn = MAE.score(x, nf, m);
+  document.querySelectorAll('.own').forEach((e) => { e.hidden = !own; });
+  $('vR').textContent = fmt(ratio * 100, 0) + '%';
+  paint($('vO'), x); paint($('vM'), MAE.hide(x, m)); paint($('vN'), nf); paint($('vF'), MAE.trueMeanFill(x, m)); paint($('vP'), recon[who]);
+  $('vP').hidden = own; $('nP').hidden = !own;
+  $('tM').textContent = `${vis} of 64 patches`; $('tN').textContent = `detail match ${sn.corr.toFixed(2)}`;
+  const sm = own ? null : MAE.score(x, recon[who], m); $('tP').textContent = own ? '' : `detail match ${sm.corr.toFixed(2)}`;
+  $('note1').innerHTML = own
+    ? `With <b>${64 - vis}</b> of 64 patches hidden, averaging nearby pixels matches the hidden detail with a correlation of <b>${sn.corr.toFixed(2)}</b>. Images are smooth, so this easy trick works well until few patches are left. Hiding a lot is what makes the task worth learning from.`
+    : `<b>Read the model's picture with care.</b> The model predicts each patch with its brightness and contrast removed. To draw it, those two numbers are copied from the real patch. The last panel shows what the borrowed brightness gives on its own: part of the rough layout. The model's own work is the detail and colour inside each patch, where it scores <b>${sm.corr.toFixed(2)}</b> against <b>${sn.corr.toFixed(2)}</b> for averaging nearby pixels.`;
+}
+seg('cMode', (v) => { own = v === 'own'; draw1(); }); $('cR').addEventListener('input', draw1); $('shuffle').onclick = () => { seed++; draw1(); };
+
+/* ---------- 2. how good ---------- */
+function initGood() {
+  const s = imgs.map((x, i) => ({ m: MAE.score(x, recon[i], masks[i]), n: MAE.score(x, MAE.neighbourFill(x, masks[i]), masks[i]) })), avg = (f) => s.reduce((t, r) => t + f(r), 0) / 8;
+  barChart($('corrChart'), s.map((r, i) => ({ label: `${i + 1}. ${NAMES[i]}`, bars: [{ name: 'model', v: r.m.corr, color: 'var(--c-b)' }, { name: 'nearby pixels', v: r.n.corr, color: 'var(--c-a)' }] })), { w: 860, h: 250, max: 1, yTitle: 'detail match', fmtV: (v) => v.toFixed(2) });
+  $('corrNote').innerHTML = `The model wins on all 8 images, <b>${avg((r) => r.m.corr).toFixed(2)}</b> against <b>${avg((r) => r.n.corr).toFixed(2)}</b> on average. It has learned something, but much of what looks impressive is what any smooth fill would give. Eight images are enough to show the idea, not to measure the model.`;
+  const P = D.pretrain, end = P.val[P.val.length - 1], flat = 47 / 48;
+  lineChart($('lossChart'), [{ name: 'training', color: 'var(--c-c)', nodots: true, pts: P.train_loss }, { name: 'validation', color: 'var(--c-b)', pts: P.val.map((v) => [v[0], v[2]]) }], { h: 300, xr: [0, 200], yr: [0.2, 1.05], xticks: [0, 50, 100, 150, 200], xTitle: 'epoch', yTitle: 'loss', yfmt: (v) => fmt(v, 2),
+    overlay: ({ sy, m, w }) => `<line x1="${m.l}" x2="${w - m.r}" y1="${sy(flat)}" y2="${sy(flat)}" stroke="var(--ink)" stroke-dasharray="4 4" opacity=".6"/><text x="${w - m.r - 6}" y="${sy(flat) + 15}" text-anchor="end" class="lbl-halo">always answer with a flat patch</text>` });
+  $('lossNote').innerHTML = `Validation loss ended at <b>${end[2].toFixed(3)}</b>, against ${flat.toFixed(2)} for flat patches. On the 8 images above it works out at <b>${avg((r) => r.m.loss).toFixed(2)}</b>, so they are fairly typical. Most of the drop came in the first 25 epochs. The training curve sits lower, but it is scored on cropped and flipped images, so the two are not a clean comparison.`;
+}
+
+/* ---------- 3. cost ---------- */
+let np = 64;
+function drawCost() {
+  const r = +$('kR').value, c = MAE.cost(r, np), G = (v) => fmt(v / 1e9, 2), xs = Array.from({ length: 20 }, (_, i) => i * 0.05);
+  $('wR').textContent = fmt(r * 100, 0) + '%';
+  $('kK').innerHTML = kpi('b', `${c.visible} of ${np}`, 'patches the encoder reads') + kpi('b', pct(c.encoder / c.encoderFull), 'encoder work, against no hiding') + kpi('a', G(c.decoder), 'billion, decoder (never changes)') + kpi('', fmt((c.encoderFull + c.decoder) / (c.encoder + c.decoder), 1) + 'x', 'less work in total');
+  lineChart($('costChart'), [{ name: 'encoder', color: 'var(--c-b)', nodots: true, pts: xs.map((x) => [x * 100, MAE.cost(x, np).encoder / 1e9]) }, { name: 'decoder', color: 'var(--c-a)', nodots: true, pts: xs.map((x) => [x * 100, c.decoder / 1e9]) }], { h: 290, xr: [0, 95], xticks: [0, 25, 50, 75, 95], xTitle: '% of patches hidden', yTitle: 'billion multiply-adds per image', xfmt: (v) => fmt(v, 0) + '%', yfmt: (v) => fmt(v, 1), extra: ({ sx, m, h }) => `<line x1="${sx(r * 100)}" x2="${sx(r * 100)}" y1="${m.t}" y2="${h - m.b}" stroke="var(--ink)" opacity=".6"/>` });
+  $('costNote').innerHTML = `Two reasons to hide a lot. The task gets harder, so copying neighbours stops working. And the encoder gets cheaper. ${c.decoder > c.encoder ? `At ${fmt(r * 100, 0)}% the small decoder does <b>more</b> work than the encoder, so hiding even more would save little.` : `At ${fmt(r * 100, 0)}% the encoder still does most of the work.`} The paper found 75% worked well on ImageNet. This repo used 75% and did not test other values.`;
+}
+function initCost() { $('kR').addEventListener('input', drawCost); seg('kP', (v) => { np = +v; drawCost(); }); drawCost(); }
+
+/* ---------- 4. accuracy ---------- */
+let charge = true;
+const last = (n) => D[n].val[D[n].val.length - 1];
+function drawAcc() {
+  const off = charge ? D.pretrain.hours : 0, line = (n, color, o) => ({ name: '', color, pts: D[n].val.map((v) => [v[1] + o, v[2] * 100]) });
+  lineChart($('accChart'), [line('finetune', 'var(--c-b)', off), line('scratch', 'var(--c-a)', 0), line('linprobe', 'var(--c-c)', off)], { h: 330, xr: [0, 6.5], yr: [35, 100], xticks: [0, 1, 2, 3, 4, 5, 6], xTitle: 'GPU hours', yTitle: 'test accuracy', xfmt: (v) => fmt(v, 1), yfmt: (v) => fmt(v, 1) + '%', extra: ({ sx, sy, m, h }) => (charge ? `<rect x="${sx(0)}" y="${sy(100)}" width="${sx(off) - sx(0)}" height="${h - m.b - sy(100)}" fill="var(--c-b)" opacity=".07"/><text x="${sx(off / 2)}" y="${h - m.b - 10}" text-anchor="middle">pretraining, no labels</text>` : '') });
+  const row = (l, n, o) => `<tr><td>${l}</td><td>${last(n)[0]}</td><td>${pct(last(n)[2])}</td><td>${D[n].hours.toFixed(1)} h</td><td>${(D[n].hours + o).toFixed(1)} h</td></tr>`, P = D.pretrain.hours;
+  $('accTable').innerHTML = '<tr><th>recipe</th><th>epochs</th><th>final accuracy</th><th>own time</th><th>with pretraining</th></tr>' + row('Fine-tune', 'finetune', P) + row('From scratch', 'scratch', 0) + row('Linear layer, frozen features', 'linprobe', P);
+  const target = last('scratch')[2], hit = D.finetune.val.find((v) => v[2] >= target), same = D.scratch.val.filter((v) => v[1] <= hit[1]).pop();
+  $('accNote').innerHTML = `Fine-tuning passed the from-scratch result at epoch <b>${hit[0]}</b>, after <b>${(hit[1] + off).toFixed(1)} hours</b> ${charge ? 'including' : 'not counting'} pretraining, against ${fmt(D.scratch.hours, 1)} hours from scratch. ${charge ? 'So on these runs pretraining paid for itself even when used once. A shorter from-scratch schedule might narrow that, and was not tried.' : `At that point the from-scratch run was at ${pct(same[2])}. This is the case for pretraining once and reusing it for many tasks.`} The frozen features alone reach only ${pct(last('linprobe')[2])}: useful, but fine-tuning does a lot of the work.`;
+}
+function initAcc() {
+  seg('aP', (v) => { charge = v === '1'; drawAcc(); }); drawAcc();
+  const g = MAE.gapRange(last('finetune')[2], last('scratch')[2], 10000), p = (v) => (100 * v).toFixed(1);
+  $('gapNote').innerHTML = `<p>Fine-tuning finished <b>${p(g.gap)} points</b> ahead. With 10,000 test images, luck in which images were tested puts the gap anywhere from about ${p(g.lo)} to ${p(g.hi)} points (95% range, treating the two runs as separate samples).</p><p>That leaves out the bigger unknown: each recipe was trained <b>once</b>. A different random seed could move either number, and nobody has measured by how much. The safe reading is the one in the repo: at least as good, for less GPU time. The recipes also differ in more than pretraining, because each uses its own learning rate and schedule, as in the paper.</p>`;
+}
+
+/* ---------- boot ---------- */
+draw1();
+const inits = { p2: initGood, p3: initCost, p4: initAcc }, done = {};
+if (window.mlViz) window.mlViz.initTabs({ tablistId: 'tabs', slugs: { p1: 'rebuild', p2: 'quality', p3: 'masking', p4: 'accuracy' }, onSelect: (p) => { if (inits[p] && !done[p]) { done[p] = true; inits[p](); } } });
+})();
+</script>
+</body>
+</html>

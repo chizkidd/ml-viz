@@ -1143,14 +1143,14 @@ function draw1Mdp() {
 
   // s1 SWITCHED arrows: right goes BACK to s0 (bottom), left goes FORWARD to s2 (top)!
   b += `<path d="M${xs[1] - bw / 2},${cy + 14} Q${(xs[0] + xs[1]) / 2},${cy + 56} ${xs[0] + bw / 2},${cy + 14}" fill="none" stroke="var(--c-c)" stroke-width="2.4" stroke-dasharray="5 3" marker-end="url(#arR)"><title>s1 -> s0 (SWITCHED!): right sends you BACK to s0 (p = ${p.toFixed(2)})</title></path>`;
-  b += `<text x="${(xs[0] + xs[1]) / 2}" y="${cy + 52}" text-anchor="middle" class="lbl-halo" style="fill:var(--c-c);font-weight:600">right &larr; switched! (${p.toFixed(2)})</text>`;
+  b += `<text x="${(xs[0] + xs[1]) / 2}" y="${cy + 66}" text-anchor="middle" class="lbl-halo" style="fill:var(--c-c);font-weight:600">right &larr; switched! (${p.toFixed(2)})</text>`;
 
   b += `<path d="M${xs[1] + bw / 2},${cy - 14} Q${(xs[1] + xs[2]) / 2},${cy - 54} ${xs[2] - bw / 2},${cy - 14}" fill="none" stroke="var(--c-a)" stroke-width="2.4" stroke-dasharray="5 3" marker-end="url(#arL)"><title>s1 -> s2 (SWITCHED!): left advances to s2 (1 - p = ${q.toFixed(2)})</title></path>`;
   b += `<text x="${(xs[1] + xs[2]) / 2}" y="${cy - 40}" text-anchor="middle" class="lbl-halo" style="fill:var(--c-a);font-weight:600">left &rarr; switched! (${q.toFixed(2)})</text>`;
 
   // s2 -> s1 (left, bottom) and s2 -> G (right, top)
   b += `<path d="M${xs[2] - bw / 2},${cy + 14} Q${(xs[1] + xs[2]) / 2},${cy + 56} ${xs[1] + bw / 2},${cy + 14}" fill="none" stroke="var(--c-a)" stroke-width="2.2" marker-end="url(#arL)"><title>s2 -> s1: left moves back to s1 (1 - p = ${q.toFixed(2)})</title></path>`;
-  b += `<text x="${(xs[1] + xs[2]) / 2}" y="${cy + 52}" text-anchor="middle" class="lbl-halo" style="fill:var(--c-a)">left (${q.toFixed(2)})</text>`;
+  b += `<text x="${(xs[1] + xs[2]) / 2}" y="${cy + 66}" text-anchor="middle" class="lbl-halo" style="fill:var(--c-a)">left (${q.toFixed(2)})</text>`;
 
   b += `<path d="M${xs[2] + bw / 2},${cy - 10} Q${(xs[2] + xs[3]) / 2},${cy - 48} ${xs[3] - bw / 2},${cy - 10}" fill="none" stroke="var(--c-c)" stroke-width="2.2" marker-end="url(#arR)"><title>s2 -> Goal: right terminates episode (p = ${p.toFixed(2)})</title></path>`;
   b += `<text x="${(xs[2] + xs[3]) / 2}" y="${cy - 36}" text-anchor="middle" class="lbl-halo" style="fill:var(--c-c);font-weight:600">right (${p.toFixed(2)})</text>`;
@@ -1411,7 +1411,7 @@ function drawTab2() {
   $('c2a').innerHTML = b;
 
   // Chart 2b: Gradient variance across episodes (log10 scale)
-  const W2 = 420, H2 = 310, m2 = { l: 50, r: 16, t: 22, b: 40 };
+  const W2 = 420, H2 = 310, m2 = { l: 50, r: 16, t: 30, b: 40 };
   const smVarNo = smoothSeries(noBase.gradVar, 20);
   const smVarYes = smoothSeries(withBase.gradVar, 20);
   let loLog = 0, hiLog = 6;

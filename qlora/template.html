@@ -1,0 +1,281 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>QLoRA: Fine-tuning in 4 Bits</title>
+<meta name="description" content="Round weights to 4 bits, squeeze a weight update into a few directions, count the memory, then see what fine-tuning Llama 3.2 3B on one GPU did and where it started to overfit.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="QLoRA: Fine-tuning in 4 Bits — ml-viz">
+<meta property="og:description" content="The three ideas behind QLoRA, live in the page, next to a real Llama 3.2 3B run on one GPU.">
+<meta property="og:url" content="https://chizkidd.github.io/ml-viz/qlora/">
+<meta name="twitter:card" content="summary">
+<!--__THEME__-->
+<style>
+  .formula { font: .85rem var(--mono); background: var(--surface-2); padding: 8px 10px; border-radius: 8px; overflow-x: auto; white-space: nowrap; }
+  canvas.mat { width: 100%; aspect-ratio: 1; image-rendering: pixelated; display: block; border-radius: 8px; }
+  .mats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+  .mats h3 { margin: 6px 0 0; font-size: .92rem; }
+  .ans { white-space: pre-wrap; overflow-wrap: anywhere; font-size: .88rem; background: var(--surface-2); border-radius: 10px; padding: 12px; max-height: 380px; overflow-y: auto; }
+  .ans mark { background: none; color: var(--bad); text-decoration: underline; text-decoration-thickness: 1px; }
+  .hot-row td { background: var(--surface-2); font-weight: 600; }
+</style>
+<!--__UI__-->
+</head>
+<body>
+<div class="wrap">
+  <div class="topbar">
+    <a href="../">&larr; ml-viz</a>
+    <span class="sp"></span>
+    <a href="https://github.com/chizkidd/qlora" target="_blank" rel="noopener">qlora repo</a>
+    <button class="btn" id="themeBtn" type="button" aria-label="Toggle dark mode">Theme</button>
+  </div>
+  <h1>QLoRA: Fine-tuning in 4 Bits</h1>
+  <p class="lede">Fine-tuning a language model the plain way takes about six times the memory of the model itself. QLoRA stores the model in 4 bits, freezes it, and trains a small add-on instead. This page takes that apart, then looks at <a href="https://github.com/chizkidd/qlora" target="_blank" rel="noopener">my own run</a>: Llama 3.2 3B on one 24 GB GPU.</p>
+
+  <div class="tabs" role="tablist" id="tabs">
+    <button class="tab" role="tab" aria-selected="true" data-p="p1">1. Round to 4 bits</button>
+    <button class="tab" role="tab" aria-selected="false" data-p="p2">2. Small add-ons</button>
+    <button class="tab" role="tab" aria-selected="false" data-p="p3">3. Memory</button>
+    <button class="tab" role="tab" aria-selected="false" data-p="p4">4. The real run</button>
+  </div>
+
+  <section class="panel" id="p1">
+    <div class="card">
+      <h2>Sixteen values for every weight <span class="badge simulated">computed live</span></h2>
+      <div class="small">With 4 bits, each weight must become one of 16 levels. Weights are cut into blocks, each block is scaled by its largest value, and every weight moves to the nearest level. These 4,096 weights are made up, drawn from a bell curve, which real weights often resemble.</div>
+      <div class="controls" style="margin-top:12px">
+        <div class="ctl" style="min-width:auto"><label>Levels</label><div class="seg" id="qK"><button data-v="nf4" aria-pressed="true" type="button">NF4 (QLoRA)</button><button data-v="int4" aria-pressed="false" type="button">Evenly spaced</button></div></div>
+        <div class="ctl" style="min-width:auto"><label>Weights per block</label><div class="seg" id="qB"><button data-v="16" aria-pressed="false" type="button">16</button><button data-v="64" aria-pressed="true" type="button">64</button><button data-v="256" aria-pressed="false" type="button">256</button><button data-v="4096" aria-pressed="false" type="button">all</button></div></div>
+        <div class="ctl" style="min-width:auto"><label>Outliers</label><div class="seg" id="qO"><button data-v="0" aria-pressed="true" type="button">None</button><button data-v="40" aria-pressed="false" type="button">1% are 8x larger</button></div></div>
+      </div>
+      <svg class="chart" id="qHist" role="img" aria-label="Weights after scaling, with the 16 levels marked"></svg>
+      <div class="legend"><span><i style="background:var(--c-c);opacity:.5"></i>weights, after scaling by their block's largest</span><span><i style="background:var(--c-b)"></i>the levels, as tall as the share of weights that land there</span></div>
+      <div class="grid kpis" id="qKpi" style="margin-top:12px"></div>
+      <div class="callout" id="qNote" style="margin-top:12px"></div>
+    </div>
+    <div class="card">
+      <h2>Error by block size <span class="badge simulated">computed live</span></h2>
+      <svg class="chart" id="qErr" role="img" aria-label="Rounding error against block size for two sets of levels"></svg>
+      <div class="callout" id="qErrNote" style="margin-top:10px"></div>
+    </div>
+  </section>
+
+  <section class="panel" id="p2" hidden>
+    <div class="card">
+      <h2>A big change from two thin matrices <span class="badge simulated">computed live</span></h2>
+      <div class="small">Fine-tuning wants to change a weight matrix. LoRA only allows changes that are a tall thin matrix times a short wide one. The rank is how thin. The wanted change below is made up: a few strong directions plus noise.</div>
+      <div class="formula" style="margin-top:10px">output = x &middot; W (frozen, 4-bit) + x &middot; A &middot; B &middot; (alpha / rank)</div>
+      <div class="controls" style="margin-top:12px">
+        <div class="ctl" style="min-width:min(300px,100%)"><label for="lR">Rank <span class="val" id="vLR"></span></label><input type="range" id="lR" min="1" max="24" value="2"></div>
+        <div class="ctl" style="min-width:auto"><label>Strong directions in the wanted change</label><div class="seg" id="lT"><button data-v="1" aria-pressed="false" type="button">1</button><button data-v="4" aria-pressed="true" type="button">4</button><button data-v="12" aria-pressed="false" type="button">12</button></div></div>
+      </div>
+      <div class="mats">
+        <div><canvas class="mat" id="mW" width="24" height="24" role="img" aria-label="Wanted change"></canvas><h3>Wanted change</h3></div>
+        <div><canvas class="mat" id="mL" width="24" height="24" role="img" aria-label="Best low-rank change"></canvas><h3 id="hL"></h3></div>
+        <div><canvas class="mat" id="mE" width="24" height="24" role="img" aria-label="What is missed"></canvas><h3>What is missed</h3></div>
+      </div>
+      <div class="grid kpis" id="lK" style="margin-top:12px"></div>
+      <svg class="chart" id="lErr" style="margin-top:10px" role="img" aria-label="Share of the change missed against rank"></svg>
+      <div class="callout" id="lNote" style="margin-top:10px"></div>
+    </div>
+    <div class="card">
+      <h2>In the real model <span class="badge published">from the shapes</span></h2>
+      <div class="small">Trainable values when all seven linear layers of every Llama 3.2 3B block get an add-on. The highlighted row is the rank used in the run; its count matches the training log.</div>
+      <div style="overflow-x:auto;margin-top:8px"><table class="t" id="lTable"></table></div>
+    </div>
+  </section>
+
+  <section class="panel" id="p3" hidden>
+    <div class="card">
+      <h2>What has to fit on the GPU <span class="badge published">formula</span></h2>
+      <div class="small">Memory before a single token goes through. Activations, padding and library overhead come on top, so treat these as the minimum. Training uses AdamW with 32-bit states.</div>
+      <div class="controls" style="margin-top:12px">
+        <div class="ctl"><label for="mM">Model</label><select id="mM"></select></div>
+        <div class="ctl" style="min-width:auto"><label>Add-on rank</label><div class="seg" id="mR"><button data-v="8" aria-pressed="false" type="button">8</button><button data-v="16" aria-pressed="false" type="button">16</button><button data-v="64" aria-pressed="true" type="button">64</button></div></div>
+        <div class="ctl" style="min-width:auto"><label>GPU</label><div class="seg" id="mG"><button data-v="16" aria-pressed="false" type="button">16 GB</button><button data-v="24" aria-pressed="true" type="button">24 GB</button><button data-v="80" aria-pressed="false" type="button">80 GB</button></div></div>
+      </div>
+      <svg class="chart" id="memChart" role="img" aria-label="Memory by part for three ways to fine-tune"></svg>
+      <div class="legend"><span><i style="background:var(--c-c)"></i>model weights</span><span><i style="background:var(--c-b)"></i>add-ons</span><span><i style="background:var(--c-d)"></i>gradients</span><span><i style="background:var(--c-a)"></i>optimizer states</span><span>dashed: GPU memory</span></div>
+      <div class="callout" id="memNote" style="margin-top:10px"></div>
+    </div>
+  </section>
+
+  <section class="panel" id="p4" hidden>
+    <div class="card">
+      <h2>It improved, then started to overfit <span class="badge measured">measured</span></h2>
+      <div class="small">Llama 3.2 3B, rank 64, 1,875 steps on OpenAssistant conversations, one L4 GPU. Held-out loss is on 128 conversations it never trained on.</div>
+      <svg class="chart" id="runChart" role="img" aria-label="Training and held-out loss by step"></svg>
+      <div class="legend"><span><i style="background:var(--c-c)"></i>training loss</span><span><i style="background:var(--c-a)"></i>held-out loss while training</span></div>
+      <div class="grid kpis" id="runK" style="margin-top:12px"></div>
+      <div class="callout" id="runNote" style="margin-top:12px"></div>
+    </div>
+    <div class="card">
+      <h2>Before and after, same question <span class="badge measured">real output</span></h2>
+      <div class="controls" style="margin-top:10px"><div class="ctl" style="min-width:min(420px,100%)"><label for="aQ">Question</label><select id="aQ"></select></div></div>
+      <div class="grid two"><div><h3 style="color:var(--c-a)">Base model</h3><div class="ans" id="aB"></div></div><div><h3 style="color:var(--c-b)">After QLoRA</h3><div class="ans" id="aT"></div></div></div>
+      <div class="callout" id="ansNote" style="margin-top:12px"></div>
+    </div>
+  </section>
+
+  <footer class="site">Results and answers from <a href="https://github.com/chizkidd/qlora" target="_blank" rel="noopener">chizkidd/qlora</a>, one run. Method: Dettmers et al., <a href="https://arxiv.org/abs/2305.14314" target="_blank" rel="noopener">QLoRA: Efficient Finetuning of Quantized LLMs</a>. For 8-bit weights in serving, see <a href="../speculative-decoding/">Speculative Decoding &amp; Int8</a>.</footer>
+</div>
+<script>
+/*__SIM__*/
+</script>
+<script>
+const D = /*__DATA__*/;
+(function () {
+'use strict';
+const $ = (id) => document.getElementById(id);
+const fmt = (x, d = 1) => (x == null ? 'n/a' : Number(x).toLocaleString('en-US', { maximumFractionDigits: d, minimumFractionDigits: 0 }));
+const pct = (x, d = 1) => (100 * x).toFixed(d) + '%';
+const kpi = (cls, v, l) => `<div class="kpi ${cls || ''}"><div class="v">${v}</div><div class="l">${l}</div></div>`;
+if (window.mlViz) window.mlViz.initTheme('themeBtn');
+/* ---------- tiny chart helpers ---------- */
+function niceTicks(lo, hi, n = 5) {
+  const span = hi - lo, raw = span / n, mag = Math.pow(10, Math.floor(Math.log10(raw)));
+  const step = [1, 2, 2.5, 5, 10].map((m) => m * mag).find((s) => span / s <= n + 1) || mag * 10;
+  const out = []; for (let v = Math.ceil(lo / step) * step; v <= hi + 1e-9; v += step) out.push(+v.toFixed(10)); return out;
+}
+function logTicks(lo, hi) {
+  const out = []; for (let e = Math.floor(Math.log10(lo)); e <= Math.ceil(Math.log10(hi)); e++)
+    for (const m of [1, 2, 5]) { const v = m * Math.pow(10, e); if (v >= lo * 0.999 && v <= hi * 1.001) out.push(v); }
+  return out;
+}
+function scale(lo, hi, a, b, log) {
+  if (log) { const l0 = Math.log(lo), l1 = Math.log(hi); return (v) => a + (Math.log(v) - l0) / (l1 - l0) * (b - a); }
+  return (v) => a + (v - lo) / (hi - lo) * (b - a);
+}
+function barChart(svg, groups, { w = 520, h = 230, fmtV = (v) => fmt(v, 0), yTitle = '', max } = {}) {
+  const m = { l: 44, r: 10, t: 26, b: 34 }, vals = groups.flatMap((g) => g.bars.map((b) => b.v || 0));
+  const top = max || Math.max(...vals) * 1.12, y = scale(0, top, h - m.b, m.t, false), ticks = niceTicks(0, top, 4);
+  const gw = (w - m.l - m.r) / groups.length, nb = groups[0].bars.length, bw = Math.min(34, (gw - 12) / nb);
+  let body = '';
+  ticks.forEach((t) => { body += `<line class="grid-l" x1="${m.l}" x2="${w - m.r}" y1="${y(t)}" y2="${y(t)}"/><text x="${m.l - 6}" y="${y(t) + 4}" text-anchor="end">${fmt(t, t < 10 ? 1 : 0)}</text>`; });
+  groups.forEach((g, i) => {
+    const cx = m.l + gw * (i + .5), x0 = cx - bw * nb / 2;
+    g.bars.forEach((b, j) => {
+      const bx = x0 + j * bw, bh = Math.max(0, y(0) - y(b.v || 0));
+      body += `<rect x="${bx + 1}" y="${y(b.v || 0)}" width="${bw - 2}" height="${bh}" rx="3" fill="${b.color}"><title>${g.label} ${b.name || ''}: ${fmtV(b.v)}</title></rect>`;
+      if (b.v != null) body += `<text x="${bx + bw / 2}" y="${Math.max(m.t + 2, y(b.v) - 4)}" text-anchor="middle" class="lbl-strong lbl-halo" style="font-size:10px">${fmtV(b.v)}</text>`;
+    });
+    body += `<text x="${cx}" y="${h - 14}" text-anchor="middle">${g.label}</text>`;
+  });
+  if (yTitle) body += `<text x="4" y="10">${yTitle}</text>`;
+  svg.innerHTML = body; svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
+}
+function lineChart(svg, series, { w = 900, h = 340, xlog = false, ylog = false, xticks, yfmt = (v) => fmt(v, 0), xfmt = (v) => fmt(v, 0), xTitle = '', yTitle = '', extra = '', overlay = '', xr, yr, endLabels = true } = {}) {
+  const m = { l: 56, r: 118, t: 26, b: 40 }, all = series.flatMap((s) => s.pts);
+  const xs = all.map((p) => p[0]), ys = all.map((p) => p[1]).filter((v) => v > 0 || !ylog);
+  const x0 = xr ? xr[0] : Math.min(...xs), x1 = xr ? xr[1] : Math.max(...xs);
+  const y0 = yr ? yr[0] : (ylog ? Math.min(...ys) / 1.5 : 0), y1 = yr ? yr[1] : Math.max(...ys) * (ylog ? 1.6 : 1.1);
+  const sx = scale(x0, x1, m.l, w - m.r, xlog), sy = scale(y0, y1, h - m.b, m.t, ylog);
+  let b = '';
+  (ylog ? logTicks(y0, y1) : niceTicks(y0, y1, 5)).forEach((t) => { b += `<line class="grid-l" x1="${m.l}" x2="${w - m.r}" y1="${sy(t)}" y2="${sy(t)}"/><text x="${m.l - 6}" y="${sy(t) + 4}" text-anchor="end">${yfmt(t)}</text>`; });
+  (xticks || niceTicks(x0, x1, 6)).forEach((t) => { b += `<line class="axis" x1="${sx(t)}" x2="${sx(t)}" y1="${h - m.b}" y2="${h - m.b + 4}"/><text x="${sx(t)}" y="${h - m.b + 17}" text-anchor="middle">${xfmt(t)}</text>`; });
+  b += `<line class="axis" x1="${m.l}" x2="${w - m.r}" y1="${h - m.b}" y2="${h - m.b}"/>`;
+  if (xTitle) b += `<text x="${(m.l + w - m.r) / 2}" y="${h - 4}" text-anchor="middle">${xTitle}</text>`;
+  if (yTitle) b += `<text x="4" y="11">${yTitle}</text>`;
+  b += extra ? extra({ sx, sy, m, w, h }) : '';
+  series.forEach((s) => {
+    const d = s.pts.map((p, i) => `${i ? 'L' : 'M'}${sx(p[0]).toFixed(1)},${sy(p[1]).toFixed(1)}`).join(' ');
+    b += `<path d="${d}" fill="none" stroke="${s.color}" stroke-width="${s.width || 2.4}" ${s.dash ? `stroke-dasharray="${s.dash}"` : ''} stroke-linejoin="round" stroke-linecap="round"/>`;
+    if (!s.nodots) s.pts.forEach((p) => { b += `<circle cx="${sx(p[0])}" cy="${sy(p[1])}" r="3.6" fill="${s.color}"><title>${s.name}: x=${xfmt(p[0])}, y=${yfmt(p[1])}</title></circle>`; });
+  });
+  b += overlay ? overlay({ sx, sy, m, w, h }) : '';
+  const ends = series.filter((s) => endLabels && s.name && s.pts.length).map((s) => { const l = s.pts[s.pts.length - 1]; return { s, x: sx(l[0]) + 8, y: sy(l[1]) + 4 }; }).sort((a, c) => a.y - c.y);
+  for (let i = 1; i < ends.length; i++) if (ends[i].y - ends[i - 1].y < 14) ends[i].y = ends[i - 1].y + 14;
+  ends.forEach((e) => { b += `<text x="${e.x}" y="${e.y}" class="lbl-halo" style="fill:${e.s.color};font-weight:600">${e.s.name}</text>`; });
+  svg.innerHTML = b; svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
+}
+const seg = (id, fn) => $(id).querySelectorAll('button').forEach((b) => b.onclick = () => { $(id).querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); fn(b.dataset.v); });
+
+/* ---------- 1. rounding ---------- */
+let kind = 'nf4', block = 64, outl = 0;
+function drawQ() {
+  const w = QL.weights(4096, 1, outl), q = QL.quantize(w, { kind, block }), lv = kind === 'nf4' ? QL.NF4 : QL.INT4, x = Array.from(w, (v, i) => v / q.scales[Math.floor(i / block)]);
+  const nb = 60, hist = new Array(nb).fill(0), use = new Array(lv.length).fill(0);
+  x.forEach((v) => { hist[Math.min(nb - 1, Math.floor((v + 1) / 2 * nb))]++; use[QL.nearest(lv, v)]++; });
+  const W = 900, H = 250, m = { l: 16, r: 16, t: 14, b: 40 }, sx = (v) => m.l + (v + 1) / 2 * (W - m.l - m.r), top = Math.max(...hist), h0 = H - m.b, sh = (v) => v / top * (h0 - m.t), ut = Math.max(...use);
+  let b = hist.map((c, i) => `<rect x="${sx(-1 + 2 * i / nb)}" y="${h0 - sh(c)}" width="${(W - m.l - m.r) / nb - 1}" height="${sh(c)}" fill="var(--c-c)" opacity=".4"><title>${c} weights</title></rect>`).join('');
+  b += lv.map((v, i) => { const t = use[i] / ut * (h0 - m.t); return `<line x1="${sx(v)}" x2="${sx(v)}" y1="${h0}" y2="${h0 - t}" stroke="var(--c-b)" stroke-width="3"/><circle cx="${sx(v)}" cy="${h0}" r="4" fill="var(--c-b)"><title>level ${v.toFixed(3)}: ${use[i]} weights (${pct(use[i] / 4096)})</title></circle>`; }).join('');
+  b += `<line class="axis" x1="${m.l}" x2="${W - m.r}" y1="${h0}" y2="${h0}"/>` + [-1, -0.5, 0, 0.5, 1].map((v) => `<text x="${sx(v)}" y="${h0 + 20}" text-anchor="${v === -1 ? 'start' : v === 1 ? 'end' : 'middle'}">${v}</text>`).join('');
+  $('qHist').innerHTML = b; $('qHist').setAttribute('viewBox', `0 0 ${W} ${H}`);
+  const err = QL.relError(w, q.out), other = QL.relError(w, QL.quantize(w, { kind: kind === 'nf4' ? 'int4' : 'nf4', block }).out), bits = QL.bitsPerWeight(block, true), ent = -use.reduce((t, c) => t + (c ? c / 4096 * Math.log2(c / 4096) : 0), 0);
+  $('qKpi').innerHTML = kpi('b', pct(err), 'rounding error, against the size of the weights') + kpi('', pct(other), kind === 'nf4' ? 'error with evenly spaced levels' : 'error with NF4') + kpi('', fmt(ent, 2) + ' of 4', 'bits of information actually used') + kpi('c', fmt(bits, 3), 'bits stored per weight, scales included');
+  $('qNote').innerHTML = (kind === 'nf4' ? 'NF4 puts its levels close together near zero, where most weights are, and spreads them out at the ends.' : 'Evenly spaced levels spend many values on the ends, where few weights are.') +
+    (outl && block >= 256 ? ' <b>The outliers now ruin it:</b> one large weight stretches the scale for its whole block, and everything else is squashed into a few levels near zero.' : outl ? ' Small blocks contain the damage from an outlier: only its own block gets a stretched scale.' : ' Try adding outliers, then a larger block.') +
+    ` Each block's scale is itself stored in 8 bits ("double quantization"), so at ${block} weights per block the scales cost ${fmt(bits - 4, 3)} extra bits per weight instead of ${fmt(32 / block, 3)}.`;
+  const bl = [16, 32, 64, 128, 256, 512, 1024, 2048, 4096], line = (k, color, name) => ({ name, color, pts: bl.map((n) => [n, 100 * QL.relError(w, QL.quantize(w, { kind: k, block: n }).out)]) }), A = line('nf4', 'var(--c-b)', 'NF4'), B = line('int4', 'var(--c-a)', 'even spacing');
+  lineChart($('qErr'), [A, B], { h: 280, xlog: true, xr: [16, 4096], xticks: bl, xTitle: 'weights per block', yTitle: 'rounding error', xfmt: (v) => fmt(v, 0), yfmt: (v) => fmt(v, 0) + '%' });
+  $('qErrNote').innerHTML = `NF4 is ahead at every block size here${outl ? ', and both get much worse as blocks grow, because outliers reach more weights' : ''}. This is what bell-shaped weights reward. It says nothing about the quality of a real model, which only an evaluation can show.`;
+}
+seg('qK', (v) => { kind = v; drawQ(); }); seg('qB', (v) => { block = +v; drawQ(); }); seg('qO', (v) => { outl = +v; drawQ(); });
+
+/* ---------- 2. low rank ---------- */
+let trueR = 4, dec = null, want = null;
+function mat(cv, A, mx) {
+  const g = cv.getContext('2d'), o = g.createImageData(24, 24), css = getComputedStyle(document.documentElement), rgb = (v) => { g.fillStyle = css.getPropertyValue(v).trim(); g.fillRect(0, 0, 1, 1); return g.getImageData(0, 0, 1, 1).data; }, P = rgb('--c-b'), N = rgb('--c-a'), Z = rgb('--surface-2');
+  A.forEach((r, i) => r.forEach((v, j) => { const t = Math.min(1, Math.abs(v) / mx), c = v > 0 ? P : N, k = 4 * (24 * i + j); for (let q = 0; q < 3; q++) o.data[k + q] = Z[q] + t * (c[q] - Z[q]); o.data[k + 3] = 255; }));
+  g.putImageData(o, 0, 0);
+}
+function drawL() {
+  if (!dec) { want = QL.wantedChange(24, trueR, 0.15, 1); dec = QL.svd(want); }
+  const r = +$('lR').value, L = QL.lowRank(dec, r), mx = Math.max(...want.flat().map(Math.abs)) * 0.8, miss = QL.missed(dec, r), n = 2 * 24 * r;
+  $('vLR').textContent = r; $('hL').textContent = `Best rank-${r} change`;
+  mat($('mW'), want, mx); mat($('mL'), L, mx); mat($('mE'), want.map((row, i) => row.map((v, j) => v - L[i][j])), mx);
+  $('lK').innerHTML = kpi('b', pct(miss), 'of the wanted change is missed') + kpi('', `${n} of 576`, 'values to train') + kpi(n < 576 ? '' : 'a', n < 576 ? pct(1 - n / 576, 0) : 'none', 'saved against training the full matrix');
+  lineChart($('lErr'), [{ name: 'missed', color: 'var(--c-b)', pts: Array.from({ length: 24 }, (_, i) => [i + 1, 100 * QL.missed(dec, i + 1)]) }], { h: 250, xr: [1, 24], yr: [0, 100], xticks: [1, 4, 8, 12, 16, 20, 24], xTitle: 'rank', yTitle: 'share of the change missed', yfmt: (v) => fmt(v, 0) + '%', extra: ({ sx, m, h }) => `<line x1="${sx(r)}" x2="${sx(r)}" y1="${m.t}" y2="${h - m.b}" stroke="var(--ink)" opacity=".6"/>` });
+  $('lNote').innerHTML = (r < trueR ? `The change has <b>${trueR}</b> strong directions and rank ${r} can only hold ${r}, so a real part of it is lost.` : `Rank ${r} is enough for the <b>${trueR}</b> strong direction${trueR > 1 ? 's' : ''}. What is left is mostly noise.`) + (n >= 576 ? ' At this rank the two thin matrices hold as many values as the full one, so nothing is saved. On a small matrix that happens quickly; on a 3,072-wide one it does not.' : '') + ' LoRA is a bet that useful changes need few directions. This shows the best possible rank-limited change; training has to find it.';
+}
+function initL() {
+  $('lR').addEventListener('input', drawL); seg('lT', (v) => { trueR = +v; dec = null; drawL(); }); drawL();
+  const s = QL.shapes(QL.MODELS['Llama 3.2 3B']), n = s.linear + s.other;
+  $('lTable').innerHTML = '<tr><th>rank</th><th>trainable values</th><th>share of the model</th></tr>' + [4, 8, 16, 32, 64, 128].map((r) => `<tr class="${r === 64 ? 'hot-row' : ''}"><td>${r}</td><td>${fmt(s.lora(r) / 1e6, 1)} million</td><td>${pct(s.lora(r) / n, 2)}</td></tr>`).join('');
+}
+
+/* ---------- 3. memory ---------- */
+let gpu = 24, mr = 64;
+function drawM() {
+  const name = $('mM').value, W = 900, H = 200, l = 170, rows = [['Full fine-tuning', 'full'], ['LoRA, 16-bit model', 'lora'], ['QLoRA, 4-bit model', 'qlora']].map(([n, k]) => [n, QL.memory(name, k, mr)]), GB = (v) => v / 1e9, top = Math.max(GB(rows[0][1].total), gpu) * 1.02, x = (v) => l + v / top * (W - l - 90);
+  let b = '';
+  rows.forEach(([n, r], i) => { let at = 0; const y = 26 + i * 54; b += `<text x="${l - 10}" y="${y + 22}" text-anchor="end">${n}</text>`;
+    [['weights', 'var(--c-c)', 'model weights'], ['adapters', 'var(--c-b)', 'add-ons'], ['gradients', 'var(--c-d)', 'gradients'], ['optimizer', 'var(--c-a)', 'optimizer states']].forEach(([k, c, t]) => { const v = GB(r[k]); if (v) b += `<rect x="${x(at)}" y="${y}" width="${x(at + v) - x(at)}" height="34" fill="${c}"><title>${n}, ${t}: ${fmt(v, 2)} GB</title></rect>`; at += v; });
+    b += `<text x="${x(at) + 8}" y="${y + 22}" class="lbl-strong lbl-halo">${at.toFixed(1)} GB</text>`; });
+  b = `<line x1="${x(gpu)}" x2="${x(gpu)}" y1="16" y2="${H - 8}" stroke="var(--ink)" stroke-dasharray="5 4"/>` + b + `<text x="${x(gpu)}" y="11" text-anchor="middle">${gpu} GB</text>`;
+  $('memChart').innerHTML = b; $('memChart').setAttribute('viewBox', `0 0 ${W} ${H}`);
+  const [f, lo, q] = rows.map((r) => GB(r[1].total)), fits = (v) => (v < gpu ? 'fits' : '<b>does not fit</b>');
+  $('memNote').innerHTML = `${name} on a ${gpu} GB card: full fine-tuning ${fits(f)}, LoRA ${fits(lo)}, QLoRA ${fits(q)}, before counting activations. LoRA removes most of the gradients and optimizer states, which are the largest part. 4-bit storage then shrinks the weights that are left. QLoRA needs <b>${fmt(f / q, 0)}x</b> less than full fine-tuning. It can also move optimizer states to ordinary memory when the GPU runs short, which is not counted here.`;
+}
+function initM() { $('mM').innerHTML = Object.keys(QL.MODELS).map((k) => `<option${k === 'Llama 3.2 3B' ? ' selected' : ''}>${k}</option>`).join(''); $('mM').onchange = drawM; seg('mG', (v) => { gpu = +v; drawM(); }); seg('mR', (v) => { mr = +v; drawM(); }); drawM(); }
+
+/* ---------- 4. the run ---------- */
+const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/### (Human|Assistant):/g, '<mark>### $1:</mark>');
+function drawA() {
+  const a = D.answers[+$('aQ').value], n = (s) => (s.match(/### Human:/g) || []).length;
+  $('aB').innerHTML = esc(a.base); $('aT').innerHTML = esc(a.tuned);
+  const c = D.answers.filter((r) => n(r.tuned)).length;
+  $('ansNote').innerHTML = `The answers now read like a helpful assistant's. But in <b>${c} of ${D.answers.length}</b> the model does not stop: it writes the next question from the user as well (underlined). Its training text was whole conversations, so carrying on is what it was shown. Some tuned answers also contain factual errors. Six questions show the style, not the quality.`;
+}
+function initRun() {
+  const best = D.eval.reduce((a, b) => (b[1] < a[1] ? b : a)), end = D.eval[D.eval.length - 1], F = D.final, PASS = 9846 / 16;   // training conversations / conversations per step
+  lineChart($('runChart'), [{ name: '', color: 'var(--c-c)', nodots: true, width: 1.6, pts: D.train }, { name: '', color: 'var(--c-a)', pts: D.eval }], { h: 320, xr: [0, 1875], yr: [0.8, 1.8], xticks: [0, 250, 500, 750, 1000, 1250, 1500, 1750], xTitle: 'training step', yTitle: 'loss', yfmt: (v) => fmt(v, 2),
+    extra: ({ sx, m, h }) => [1, 2, 3].map((k) => `<line x1="${sx(k * PASS)}" x2="${sx(k * PASS)}" y1="${m.t}" y2="${h - m.b}" stroke="var(--muted)" stroke-dasharray="3 4"/><text x="${sx(k * PASS) - 5}" y="${h - m.b - 8}" text-anchor="end">pass ${k} ends</text>`).join(''),
+    overlay: ({ sx, sy }) => `<circle cx="${sx(best[0])}" cy="${sy(best[1])}" r="8" fill="none" stroke="var(--ink)" stroke-width="1.6"/><text x="${sx(best[0]) + 12}" y="${sy(best[1]) + 26}" text-anchor="end" class="lbl-halo lbl-strong">best check, step ${best[0]}</text>` });
+  $('runK').innerHTML = kpi('', F.base.eval_loss.toFixed(2), 'held-out loss, base model') + kpi('b', F.finetuned.eval_loss.toFixed(2), 'held-out loss, final model') + kpi('', best[1].toFixed(2), `best held-out loss while training, step ${best[0]}`) + kpi('c', fmt(D.hours, 1) + ' h', 'training time on one L4');
+  $('runNote').innerHTML = `Held-out loss was flat at about ${best[1].toFixed(2)} from step 500 to 1,000, then rose to ${end[1].toFixed(2)}. Training loss kept falling, and it falls in <b>steps</b>, each time the model starts another pass over the same 9,846 conversations. That is memorising, not learning. On this measure the second and third passes bought nothing. The final model still beats the base.<br><br><b>One loose end.</b> The final check gave ${F.finetuned.eval_loss.toFixed(2)}, higher than ${end[1].toFixed(2)} measured 125 steps earlier. The final check also reloaded the saved add-on. The repo's best guess is more overfitting, but it has not been shown.`;
+  $('aQ').innerHTML = D.answers.map((a, i) => `<option value="${i}">${a.prompt}</option>`).join(''); $('aQ').onchange = drawA; drawA();
+}
+
+/* ---------- boot ---------- */
+drawQ();
+const inits = { p2: initL, p3: initM, p4: initRun }, done = {};
+if (window.mlViz) window.mlViz.initTabs({ tablistId: 'tabs', slugs: { p1: 'rounding', p2: 'low-rank', p3: 'memory', p4: 'run' }, onSelect: (p) => { if (inits[p] && !done[p]) { done[p] = true; inits[p](); } } });
+const again = () => { if (done.p2) drawL(); };
+new MutationObserver(again).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', again);
+})();
+</script>
+</body>
+</html>

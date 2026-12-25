@@ -386,7 +386,7 @@ function barChart(svg, groups, { w = 520, h = 230, fmtV = (v) => fmt(v, 0), yTit
   svg.innerHTML = body; svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
 }
 function lineChart(svg, series, { w = 900, h = 340, xlog = false, ylog = false, xticks, yfmt = (v) => fmt(v, 0), xfmt = (v) => fmt(v, 0), xTitle = '', yTitle = '', extra = '', overlay = '', xr, yr } = {}) {
-  const m = { l: 56, r: 118, t: 16, b: 40 }, all = series.flatMap((s) => s.pts);
+  const m = { l: 56, r: 118, t: 26, b: 40 }, all = series.flatMap((s) => s.pts);
   const xs = all.map((p) => p[0]), ys = all.map((p) => p[1]).filter((v) => v > 0 || !ylog);
   const x0 = xr ? xr[0] : Math.min(...xs), x1 = xr ? xr[1] : Math.max(...xs);
   const y0 = yr ? yr[0] : (ylog ? Math.min(...ys) / 1.5 : 0), y1 = yr ? yr[1] : Math.max(...ys) * (ylog ? 1.6 : 1.1);
@@ -694,7 +694,7 @@ function drawRoof() {
   if (showMeasured) series.push({ name: 'mini-vllm stage 3', color: 'var(--c-a)', pts: D.batch_scaling.map((r) => [r.B, r.agg_tok_s]) });
   lineChart($('rChart'), series, {
     xlog: true, ylog: true, xticks: [1, 2, 4, 8, 16, 32, 64, 128, 256, 512], xTitle: 'concurrent requests', yTitle: 'tokens per second, whole GPU',
-    yfmt: (v) => fmt(v, 0), xr: [1, 512],
+    yfmt: (v) => (v >= 1e6 ? v / 1e6 + 'M' : fmt(v, 0)), xr: [1, 512],
     extra: ({ sx, m, w, h }) => {
       let s = '';
       if (c.maxSeq >= 1 && c.maxSeq < 512) s += `<rect x="${sx(c.maxSeq)}" y="${m.t}" width="${w - m.r - sx(c.maxSeq)}" height="${h - m.b - m.t}" fill="var(--bad)" opacity=".1"/><line x1="${sx(c.maxSeq)}" x2="${sx(c.maxSeq)}" y1="${m.t}" y2="${h - m.b}" stroke="var(--bad)" stroke-dasharray="4 4"/>`;

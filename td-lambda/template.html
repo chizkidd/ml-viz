@@ -250,17 +250,17 @@ function draw1() {
   if (st.ep) {
     const cur = st.done ? null : st.ep.states[st.k];
     if (cur != null) b += `<path d="M${cx(cur) - 8},180 L${cx(cur) + 8},180 L${cx(cur)},196 Z" fill="var(--ink)"/>`;
-    else b += `<text x="${st.reward > 0 ? W - x0 + 8 : x0 - 8}" y="190" text-anchor="${st.reward > 0 ? 'start' : 'end'}" class="lbl-strong">ended</text>`;
+    else b += `<text x="${st.reward > 0 ? W - x0 - 4 : x0 + 4}" y="194" text-anchor="${st.reward > 0 ? 'end' : 'start'}" class="lbl-strong">ended</text>`;
   }
   // trace strip
   b += `<text x="${x0 - 36}" y="${204 - 6}" class="lbl-strong">trace</text>`;
   for (let i = 0; i < NS; i++) {
     const e = st.e[i];
     b += `<rect x="${cx(i) - cw / 2 + 1}" y="204" width="${cw - 2}" height="30" fill="var(--c-a)" fill-opacity="${Math.min(1, e) * 0.92}" stroke="var(--line)" rx="3"/>`;
-    if (e > 0.005) b += `<text class="num" x="${cx(i)}" y="253" text-anchor="middle">${e.toFixed(2)}</text>`;
+    if (e > 0.005) b += `<text class="num" x="${cx(i)}" y="246" text-anchor="middle">${e.toFixed(2)}</text>`;
   }
   // update strip
-  b += `<text x="${x0 - 36}" y="${264 - 6}" class="lbl-strong">last update</text>`;
+  b += `<text x="${x0 - 36}" y="${264 - 3}" class="lbl-strong">last update</text>`;
   const mx = Math.max(0.05, ...Array.from(st.dw, Math.abs));
   for (let i = 0; i < NS; i++) {
     const d = st.dw[i], a = Math.min(1, Math.abs(d) / mx);
@@ -367,7 +367,7 @@ function drawTwo() {
   const a0 = mid - span / 2, a1 = mid + span / 2;
   const sx = (k) => m.l + k / steps * (w - m.l - m.r), sy = (v) => h - m.b - (Math.log10(v) - a0) / (a1 - a0) * (h - m.t - m.b);
   let b = '';
-  for (let e = Math.ceil(a0); e <= Math.floor(a1); e++) b += `<line class="grid-l" x1="${m.l}" x2="${w - m.r}" y1="${sy(Math.pow(10, e))}" y2="${sy(Math.pow(10, e))}"/><text x="${m.l - 6}" y="${sy(Math.pow(10, e)) + 4}" text-anchor="end">${Math.pow(10, e) >= 1 ? Math.pow(10, e).toLocaleString('en-US') : Math.pow(10, e)}</text>`;
+  for (let e = Math.ceil(a0); e <= Math.floor(a1); e++) b += `<line class="grid-l" x1="${m.l}" x2="${w - m.r}" y1="${sy(Math.pow(10, e))}" y2="${sy(Math.pow(10, e))}"/><text x="${m.l - 6}" y="${sy(Math.pow(10, e)) + 4}" text-anchor="end">${e > 4 ? '1e' + e : e >= 0 ? Math.pow(10, e).toLocaleString('en-US') : Math.pow(10, e)}</text>`;
   [0, 20, 40, 60].forEach((k) => { b += `<text x="${sx(k)}" y="${h - m.b + 16}" text-anchor="middle">${k}</text>`; });
   b += `<line class="axis" x1="${m.l}" x2="${w - m.r}" y1="${h - m.b}" y2="${h - m.b}"/><text x="${(m.l + w - m.r) / 2}" y="${h - 4}" text-anchor="middle">updates</text><text x="4" y="10">w (log scale)</text>`;
   b += `<line x1="${m.l}" x2="${w - m.r}" y1="${sy(10)}" y2="${sy(10)}" stroke="var(--muted)" stroke-dasharray="4 4"/>`;
@@ -422,9 +422,9 @@ function drawBaird(n) {
   const sx = (k) => m.l + k / T.steps * (w - m.l - m.r), sy = (v) => m.t + (1 - (slog(v) + top) / (2 * top)) * (h - m.t - m.b);
   let b = '';
   const ticks = [0]; for (let e = 0; Math.pow(10, e) <= cap; e += (top > 6 ? 3 : 1)) { ticks.push(Math.pow(10, e), -Math.pow(10, e)); }
-  ticks.forEach((v) => { b += `<line class="grid-l" x1="${m.l}" x2="${w - m.r}" y1="${sy(v)}" y2="${sy(v)}"/><text x="${m.l - 6}" y="${sy(v) + 4}" text-anchor="end">${v === 0 ? '0' : (v < 0 ? '&minus;' : '') + (Math.abs(v) >= 1e4 ? '1e' + Math.round(Math.log10(Math.abs(v))) : Math.abs(v))}</text>`; });
+  ticks.filter((v) => v === 0 || Math.abs(sy(v) - sy(0)) > 12).forEach((v) => { b += `<line class="grid-l" x1="${m.l}" x2="${w - m.r}" y1="${sy(v)}" y2="${sy(v)}"/><text x="${m.l - 6}" y="${sy(v) + 4}" text-anchor="end">${v === 0 ? '0' : (v < 0 ? '&minus;' : '') + (Math.abs(v) >= 1e4 ? '1e' + Math.round(Math.log10(Math.abs(v))) : Math.abs(v))}</text>`; });
   const xt = [0, 0.25, 0.5, 0.75, 1].map((f) => Math.round(f * T.steps));
-  xt.forEach((k) => { b += `<text x="${sx(k)}" y="${h - m.b + 16}" text-anchor="middle">${k}</text>`; });
+  xt.forEach((k) => { b += `<text x="${sx(k)}" y="${h - m.b + 16}" text-anchor="${k === T.steps ? 'end' : 'middle'}">${k}</text>`; });
   b += `<line class="axis" x1="${m.l}" x2="${w - m.r}" y1="${sy(0)}" y2="${sy(0)}" style="stroke:var(--muted)"/><text x="${(m.l + w - m.r) / 2}" y="${h - 4}" text-anchor="middle">time steps</text><text x="4" y="10">weight value</text>`;
   const stride = Math.max(1, Math.ceil(n / 500)), idx = []; for (let k = 0; k <= n; k += stride) idx.push(k); if (idx[idx.length - 1] !== n) idx.push(n);
   const path = (i) => idx.map((k, j) => `${j ? 'L' : 'M'}${sx(k).toFixed(1)},${sy(tr.W[k][i]).toFixed(1)}`).join(' ');

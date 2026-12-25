@@ -17,6 +17,8 @@ python3 policy-gradients/build.py
 python3 muon-optimizers/build.py
 python3 moe-routing/build.py
 python3 diffusion-sampling/build.py
+python3 qlora/build.py
+python3 masked-autoencoder/build.py
 
 if [ "${1:-}" = "--check-clean" ]; then
   echo "==> Checking for generated HTML drift"
@@ -28,7 +30,9 @@ if [ "${1:-}" = "--check-clean" ]; then
     policy-gradients/index.html \
     muon-optimizers/index.html \
     moe-routing/index.html \
-    diffusion-sampling/index.html
+    diffusion-sampling/index.html \
+    qlora/index.html \
+    masked-autoencoder/index.html
 fi
 
 echo "==> Running inference-playground tests"
@@ -54,6 +58,12 @@ node moe-routing/tests/test_moe.js
 
 echo "==> Running diffusion-sampling tests"
 node diffusion-sampling/tests/test_diffusion.js
+
+echo "==> Running qlora tests"
+node qlora/tests/test_qlora.js
+
+echo "==> Running masked-autoencoder tests"
+node masked-autoencoder/tests/test_mae.js
 
 echo "==> Running td-lambda tests (Node vs NumPy)"
 if python3 -c "import numpy" 2>/dev/null; then
