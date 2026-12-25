@@ -157,6 +157,23 @@ table.t th { color: var(--muted); font-weight: 600; font-size: .78rem; }
 .callout { border-left: 3px solid var(--accent); background: var(--surface-2); padding: 10px 14px; border-radius: 0 10px 10px 0; font-size: .92rem; }
 .callout b { color: var(--ink); }
 
+/* written into every page by scripts/site.py */
+.next { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 18px; margin-top: 26px; font-size: .92rem; }
+.next .where { color: var(--muted); flex: 1 1 220px; }
+.next b { font-weight: 600; }
+.src { margin-top: 14px; padding: 14px 16px; border: 1px solid var(--line); border-radius: 12px; font-size: .88rem; }
+.src h2 { font-size: .98rem; margin-bottom: 6px; }
+.src dl { display: grid; grid-template-columns: 90px minmax(0, 1fr); gap: 5px 14px; margin: 0; }
+.src dt { color: var(--muted); }
+.src dd { margin: 0; overflow-wrap: anywhere; }
+@media (max-width: 640px) { .src dl { grid-template-columns: minmax(0, 1fr); gap: 0; } .src dd { margin-bottom: 8px; } }
+.paths { padding: 6px 16px; margin-top: 18px; }
+.path { display: grid; grid-template-columns: 210px minmax(0, 1fr); gap: 4px 18px; padding: 12px 0; }
+.path + .path { border-top: 1px solid var(--line); }
+.path h3 { margin: 0; font-size: .98rem; }
+.path ol { margin: 0; padding-left: 1.3em; font-size: .92rem; color: var(--muted); }
+@media (max-width: 640px) { .path { grid-template-columns: minmax(0, 1fr); } }
+
 footer.site { margin-top: 36px; padding-top: 16px; border-top: 1px solid var(--line); color: var(--muted); font-size: .85rem; }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
 .controls > .ctl { max-width: 100%; }

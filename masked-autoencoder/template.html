@@ -110,6 +110,18 @@
     </div>
   </section>
 
+<!--site:start-->
+  <nav class="next" aria-label="Learning path"><span class="where">Path: <b>Learning from images</b>, 1 of 2</span> <a href="../diffusion-sampling/">Next: Diffusion Sampling &rarr;</a></nav>
+  <section class="src" aria-labelledby="srcH">
+    <h2 id="srcH">Where this came from</h2>
+    <dl>
+      <dt>Data</dt><dd>Pictures and accuracy from <a href="https://github.com/chizkidd/masked-autoencoder/tree/f164fec/results" target="_blank" rel="noopener">masked-autoencoder at <span class="mono">f164fec</span></a>, 24 December 2026.</dd>
+      <dt>Hardware</dt><dd>One L4 GPU per run, about 11.9 hours over four runs.</dd>
+      <dt>Runs</dt><dd>One run of each recipe, so differences of about a point are uncertain.</dd>
+      <dt>Check</dt><dd><a href="https://github.com/chizkidd/ml-viz/blob/main/masked-autoencoder/extract_data.py" target="_blank" rel="noopener">The extraction script</a> on that commit gives this page's data exactly. <a href="https://github.com/chizkidd/ml-viz/blob/main/masked-autoencoder/tests/test_mae.js" target="_blank" rel="noopener">See the tests.</a></dd>
+    </dl>
+  </section>
+<!--site:end-->
   <footer class="site">Images, masks and reconstructions are read back from the saved output of <a href="https://github.com/chizkidd/masked-autoencoder" target="_blank" rel="noopener">chizkidd/masked-autoencoder</a> after 200 epochs of pretraining, at 8 bits per colour. CIFAR-10 images by Krizhevsky, Nair and Hinton. Method: He et al., <a href="https://arxiv.org/abs/2111.06377" target="_blank" rel="noopener">Masked Autoencoders Are Scalable Vision Learners</a>.</footer>
 </div>
 <script>

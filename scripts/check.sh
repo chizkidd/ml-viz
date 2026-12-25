@@ -8,6 +8,9 @@ set -eu
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
 
+echo "==> Learning paths and sources"
+if [ "${1:-}" = "--check-clean" ]; then python3 scripts/site.py --check; else python3 scripts/site.py; fi
+
 echo "==> Rebuilding pages"
 python3 inference-playground/build.py
 python3 speculative-decoding/build.py
@@ -19,6 +22,7 @@ python3 moe-routing/build.py
 python3 diffusion-sampling/build.py
 python3 qlora/build.py
 python3 masked-autoencoder/build.py
+python3 tone-marks-in-text/build.py
 
 if [ "${1:-}" = "--check-clean" ]; then
   echo "==> Checking for generated HTML drift"
@@ -32,7 +36,8 @@ if [ "${1:-}" = "--check-clean" ]; then
     moe-routing/index.html \
     diffusion-sampling/index.html \
     qlora/index.html \
-    masked-autoencoder/index.html
+    masked-autoencoder/index.html \
+    tone-marks-in-text/index.html
 fi
 
 echo "==> Running inference-playground tests"
@@ -64,6 +69,9 @@ node qlora/tests/test_qlora.js
 
 echo "==> Running masked-autoencoder tests"
 node masked-autoencoder/tests/test_mae.js
+
+echo "==> Running tone-marks-in-text tests"
+node tone-marks-in-text/tests/test_tone.js
 
 echo "==> Running td-lambda tests (Node vs NumPy)"
 if python3 -c "import numpy" 2>/dev/null; then

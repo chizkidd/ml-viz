@@ -133,6 +133,18 @@
     </div>
   </section>
 
+<!--site:start-->
+  <nav class="next" aria-label="Learning path"><span class="where">Path: <b>Learning from images</b>, 2 of 2</span> <a href="../masked-autoencoder/">&larr; Masked Autoencoders</a> <a href="../#paths">More paths</a></nav>
+  <section class="src" aria-labelledby="srcH">
+    <h2 id="srcH">Where this came from</h2>
+    <dl>
+      <dt>Data</dt><dd>CIFAR-10 scores and losses from <a href="https://github.com/chizkidd/ddpm-ddim/tree/c99f67c/results" target="_blank" rel="noopener">ddpm-ddim at <span class="mono">c99f67c</span></a>, 24 December 2026. The 2D samplers are computed in your browser.</dd>
+      <dt>Hardware</dt><dd>One L4 GPU, about 10.2 hours of training.</dd>
+      <dt>Runs</dt><dd>One training run. The final scores use 10,000 generated images each.</dd>
+      <dt>Check</dt><dd><a href="https://github.com/chizkidd/ml-viz/blob/main/diffusion-sampling/extract_data.py" target="_blank" rel="noopener">The extraction script</a> on that commit gives this page's data exactly. <a href="https://github.com/chizkidd/ml-viz/blob/main/diffusion-sampling/tests/test_diffusion.js" target="_blank" rel="noopener">See the tests.</a></dd>
+    </dl>
+  </section>
+<!--site:end-->
   <footer class="site">Schedule, samplers and guidance are ports of <a href="https://github.com/chizkidd/ddpm-ddim" target="_blank" rel="noopener">chizkidd/ddpm-ddim</a>, with the trained network replaced by the exact answer for 2D mixtures. The repo clips the predicted image inside DDPM; the 2D version does not.</footer>
 </div>
 <script>

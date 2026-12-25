@@ -12,7 +12,7 @@
 <meta name="twitter:card" content="summary">
 <link rel="stylesheet" href="shared/theme.css">
 <style>
-  .cards { display: grid; gap: 14px; grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: 18px; }
+  .cards { display: grid; gap: 14px; grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: 12px; }
   @media (max-width: 760px) { .cards { grid-template-columns: 1fr; } }
   a.vcard { display: block; text-decoration: none; color: inherit; transition: transform .15s ease, box-shadow .15s ease; }
   a.vcard:hover { transform: translateY(-2px); }
@@ -20,6 +20,7 @@
   .vcard h2 { margin: 6px 0 6px; font-size: 1.25rem; }
   .vcard p { margin: 0 0 10px; color: var(--muted); font-size: .94rem; }
   .cards > .card { margin-top: 0; }
+  h2.all { margin: 26px 0 0; font-size: 1.25rem; }
   .vcard.soon { opacity: .62; cursor: default; }
   .vcard.soon:hover { transform: none; }
 </style>
@@ -30,6 +31,17 @@
   <div class="topbar"><a href="https://chizkidd.github.io">chizkidd.github.io</a><span class="sp"></span><a href="https://github.com/chizkidd/ml-viz" target="_blank" rel="noopener">GitHub</a><button class="btn" id="themeBtn" type="button" aria-label="Toggle dark mode">Theme</button></div>
   <h1>ml-viz</h1>
   <p class="lede">Interactive explainers for ML, RL, optimization, architectures, speech, and LLM inference. Each one is built from an experiment I actually ran, and every chart says whether its numbers are measured or simulated.</p>
+<!--site:start-->
+  <h2 class="all" id="paths">Where to start</h2>
+  <div class="card paths">
+    <div class="path"><h3>Serving a language model</h3><ol><li><a href="flashattention-tiling/">FlashAttention tiling</a>: compute attention without storing the whole matrix</li><li><a href="inference-playground/">Inference Playground</a>: run many requests at once and find the bottleneck</li><li><a href="speculative-decoding/">Speculative Decoding &amp; Int8</a>: guess tokens ahead, and see why int8 does not add to it</li></ol></div>
+    <div class="path"><h3>Building and training a model</h3><ol><li><a href="moe-routing/">Mixture-of-Experts Routing</a>: use only part of a large model for each token</li><li><a href="muon-optimizers/">Muon &amp; MuonClip</a>: how the weights are updated</li><li><a href="qlora/">QLoRA</a>: fine-tune a model on one GPU</li></ol></div>
+    <div class="path"><h3>Learning from images</h3><ol><li><a href="masked-autoencoder/">Masked Autoencoders</a>: learn what images look like by filling gaps</li><li><a href="diffusion-sampling/">Diffusion Sampling</a>: make new images from noise</li></ol></div>
+    <div class="path"><h3>Igbo speech and text</h3><ol><li><a href="igbo-tone-loss/">Igbo tone-loss explorer</a>: what a speech model does to tone marks</li><li><a href="tone-marks-in-text/">How Tone Marks Break Text</a>: how the same marks trip up search, scoring and tokenizers</li></ol></div>
+    <div class="path"><h3>Reinforcement learning</h3><ol><li><a href="td-lambda/">TD(λ) and the deadly triad</a>: learn how good each state is</li><li><a href="policy-gradients/">Policy Gradients</a>: learn what to do directly</li></ol></div>
+  </div>
+<!--site:end-->
+  <h2 class="all">All explainers</h2>
   <div class="cards">
     <a class="card vcard" href="inference-playground/">
       <div class="tag">LLM inference</div><h2>Inference Playground</h2>
@@ -74,6 +86,11 @@
     <a class="card vcard" href="igbo-tone-loss/">
       <div class="tag">Speech</div><h2>Igbo tone-loss explorer</h2>
       <p>21 single-speaker recordings with inline audio, base-letter-aware 8-class alignment (0/32 tone marks reproduced), Levenshtein CER/WER profiles, and exact discrete resample checks.</p>
+      <span class="badge measured">measured</span> <span class="badge simulated">computed live</span>
+    </a>
+    <a class="card vcard" href="tone-marks-in-text/">
+      <div class="tag">Language and text</div><h2>How Tone Marks Break Text</h2>
+      <p>One marked Igbo letter can be stored four ways that look the same. See a search miss words, a perfect transcript score badly, and tokenizers lose the marks on Igbo and Yoruba.</p>
       <span class="badge measured">measured</span> <span class="badge simulated">computed live</span>
     </a>
     <a class="card vcard" href="td-lambda/">
