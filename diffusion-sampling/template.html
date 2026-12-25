@@ -1,0 +1,329 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Diffusion Sampling: DDPM vs DDIM</title>
+<meta name="description" content="Watch DDPM and DDIM turn the same noise into data, see what fewer steps cost, push classifier-free guidance too far, and compare with FID measured on CIFAR-10.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Diffusion Sampling: DDPM vs DDIM — ml-viz">
+<meta property="og:description" content="One noise predictor, two samplers. Live 2D particles with an exact predictor, next to FID measured on a CIFAR-10 model trained from scratch.">
+<meta property="og:url" content="https://chizkidd.github.io/ml-viz/diffusion-sampling/">
+<meta name="twitter:card" content="summary">
+<!--__THEME__-->
+<style>
+  .row-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 8px; }
+  canvas.cloud { width: 100%; aspect-ratio: 1; display: block; background: var(--surface-2); border-radius: 10px; }
+  .scrub { display: flex; align-items: center; gap: 10px; margin-top: 4px; }
+  .scrub input { flex: 1; }
+  .tt { font: 12px var(--mono); color: var(--muted); min-width: 8ch; text-align: right; }
+  .formula { font: .85rem var(--mono); background: var(--surface-2); padding: 8px 10px; border-radius: 8px; overflow-x: auto; white-space: nowrap; }
+  .samples { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0 10px; align-items: stretch; max-width: 760px; }
+  .samples .names { display: grid; grid-template-rows: repeat(5, 1fr); font-size: .82rem; color: var(--muted); }
+  .samples .names span { align-self: center; }
+  .samples img { width: 100%; height: auto; display: block; border-radius: 8px; image-rendering: pixelated; }
+</style>
+<!--__UI__-->
+</head>
+<body>
+<div class="wrap">
+  <div class="topbar">
+    <a href="../">&larr; ml-viz</a>
+    <span class="sp"></span>
+    <a href="https://github.com/chizkidd/ddpm-ddim" target="_blank" rel="noopener">ddpm-ddim repo</a>
+    <button class="btn" id="themeBtn" type="button" aria-label="Toggle dark mode">Theme</button>
+  </div>
+  <h1>Diffusion Sampling: DDPM vs DDIM</h1>
+  <p class="lede">A diffusion model learns one thing: given a noisy point, what noise was added? Sampling uses that answer over and over to walk from pure noise back to data. DDPM takes 1,000 small random steps. DDIM takes a few large ones with no randomness. Numbers tagged <span class="badge measured">measured</span> come from my CIFAR-10 model, <a href="https://github.com/chizkidd/ddpm-ddim" target="_blank" rel="noopener">ddpm-ddim</a>.</p>
+
+  <div class="tabs" role="tablist" id="tabs">
+    <button class="tab" role="tab" aria-selected="true" data-p="p1">1. Two samplers</button>
+    <button class="tab" role="tab" aria-selected="false" data-p="p2">2. Noise schedule</button>
+    <button class="tab" role="tab" aria-selected="false" data-p="p3">3. Guidance</button>
+    <button class="tab" role="tab" aria-selected="false" data-p="p4">4. On real images</button>
+  </div>
+
+  <section class="panel" id="p1">
+    <div class="card">
+      <div class="row-head"><div><h2>Same noise, two ways back <span class="badge simulated">computed live</span></h2>
+        <div class="small">Both panels start from the same 600 noise points and use the same noise predictor. For these 2D shapes the perfect predictor has a formula, so any error you see comes from the sampler, not from training.</div></div></div>
+      <div class="controls">
+        <div class="ctl" style="min-width:auto"><label>Data</label><div class="seg" id="cData"><button data-v="spiral" aria-pressed="true" type="button">Spiral</button><button data-v="ring" aria-pressed="false" type="button">8 clusters</button><button data-v="moons" aria-pressed="false" type="button">Two moons</button></div></div>
+        <div class="ctl" style="min-width:auto"><label>DDIM steps</label><div class="seg" id="cSteps"><button data-v="5" aria-pressed="false" type="button">5</button><button data-v="10" aria-pressed="true" type="button">10</button><button data-v="20" aria-pressed="false" type="button">20</button><button data-v="50" aria-pressed="false" type="button">50</button><button data-v="100" aria-pressed="false" type="button">100</button></div></div>
+        <div class="ctl" style="min-width:auto"><label>Step spacing</label><div class="seg" id="cDiscr"><button data-v="uniform" aria-pressed="true" type="button">Uniform</button><button data-v="quad" aria-pressed="false" type="button">Quadratic</button></div></div>
+        <div class="ctl"><label for="cEta">Randomness &eta; <span class="val" id="vEta"></span></label><input type="range" id="cEta" min="0" max="1" step="0.1" value="0"></div>
+        <div class="ctl" style="min-width:auto"><label>&nbsp;</label><div style="display:flex;gap:8px"><button class="btn primary" id="play" type="button">Pause</button><button class="btn" id="reseed" type="button">New noise</button></div></div>
+      </div>
+      <div class="grid two">
+        <div><h3 style="color:var(--c-a)">DDPM, 1,000 steps</h3><canvas class="cloud" id="cvA" role="img" aria-label="DDPM particles moving from noise to data"></canvas></div>
+        <div><h3 style="color:var(--c-b)" id="hB"></h3><canvas class="cloud" id="cvB" role="img" aria-label="DDIM particles moving from noise to data"></canvas></div>
+      </div>
+      <div class="scrub"><span class="small">noise</span><input type="range" id="scrub" min="0" max="1000" value="0" aria-label="Position from noise to data"><span class="small">data</span><span class="tt" id="tt"></span></div>
+      <div class="legend"><span><i style="background:var(--muted);opacity:.45"></i>true data</span><span><i style="background:var(--c-a)"></i>DDPM particles</span><span><i style="background:var(--c-b)"></i>DDIM particles</span><span>lines: paths of 5 particles</span></div>
+      <div class="grid kpis" id="kpis" style="margin-top:12px"></div>
+      <div class="callout" id="note1" style="margin-top:12px"></div>
+    </div>
+    <div class="card">
+      <h2>How many steps are enough? <span class="badge simulated">computed live</span></h2>
+      <div class="small" style="margin-bottom:6px">Distance between generated points and true data (sliced Wasserstein, lower is better), averaged over three noise draws. The dashed line is the distance between two sets of true data, so nothing can reliably beat it.</div>
+      <svg class="chart" id="errChart" role="img" aria-label="Sampling error against number of steps"></svg>
+      <div class="legend"><span><i style="background:var(--c-b)"></i>DDIM, uniform</span><span><i style="background:var(--c-c)"></i>DDIM, quadratic</span><span><i style="background:var(--c-d)"></i>DDIM, uniform, &eta; = 1 (dashed)</span><span><i style="background:var(--c-a)"></i>DDPM, 1,000 steps</span></div>
+      <div class="callout" id="errNote" style="margin-top:10px"></div>
+    </div>
+  </section>
+
+  <section class="panel" id="p2" hidden>
+    <div class="card">
+      <h2>What the noise does to the data <span class="badge simulated">computed live</span></h2>
+      <div class="small">Training mixes data with noise at a random time t. Early on the shape is almost untouched. By the end nothing of it is left.</div>
+      <div class="controls" style="margin-top:12px"><div class="ctl" style="min-width:min(420px,100%)"><label for="cT">Time t <span class="val" id="vT"></span></label><input type="range" id="cT" min="0" max="999" value="200"></div></div>
+      <div class="grid two">
+        <div><canvas class="cloud" id="cvN" role="img" aria-label="Data after noise is added"></canvas></div>
+        <div><div class="formula">x_t = &radic;&#257;_t &middot; x_0 + &radic;(1 &minus; &#257;_t) &middot; noise</div>
+          <div class="grid kpis" id="kT" style="margin:10px 0"></div>
+          <svg class="chart" id="schChart" role="img" aria-label="Signal and noise share against time"></svg></div>
+      </div>
+    </div>
+    <div class="card">
+      <h2>Why the training loss looks finished long before the samples are <span class="badge measured">measured</span></h2>
+      <div class="small" style="margin-bottom:6px">Noise-prediction error of the CIFAR-10 model by time range, on 2,000 test images, for the averaged weights after 5, 20 and 200 epochs. Log scale.</div>
+      <svg class="chart" id="lossT" role="img" aria-label="Measured loss by time range at three epochs"></svg>
+      <div class="callout" id="lossNote" style="margin-top:10px"></div>
+    </div>
+  </section>
+
+  <section class="panel" id="p3" hidden>
+    <div class="card">
+      <h2>Classifier-free guidance <span class="badge simulated">computed live</span></h2>
+      <div class="small">Three overlapping classes. Guidance takes the prediction for your class and pushes it further away from the prediction for all classes together.</div>
+      <div class="formula" style="margin-top:10px">guided = (1 + w) &middot; eps(x, class) &minus; w &middot; eps(x)</div>
+      <div class="controls" style="margin-top:12px">
+        <div class="ctl" style="min-width:auto"><label>Class</label><div class="seg" id="cCls"><button data-v="0" aria-pressed="true" type="button">A</button><button data-v="1" aria-pressed="false" type="button">B</button><button data-v="2" aria-pressed="false" type="button">C</button></div></div>
+        <div class="ctl" style="min-width:min(320px,100%)"><label for="cW">Guidance w <span class="val" id="vW"></span></label><input type="range" id="cW" min="0" max="8" step="0.25" value="0"></div>
+      </div>
+      <div class="grid two">
+        <div><canvas class="cloud" id="cvG" role="img" aria-label="Guided samples over the three classes"></canvas>
+          <div class="legend"><span><i style="background:var(--c-a)"></i>A</span><span><i style="background:var(--c-b)"></i>B</span><span><i style="background:var(--c-d)"></i>C (true data, faint)</span><span><i style="background:var(--c-c)"></i>guided samples</span></div></div>
+        <div><div class="grid kpis" id="kG"></div><svg class="chart" id="gChart" style="margin-top:12px" role="img" aria-label="Spread and distance from the class centre against guidance"></svg></div>
+      </div>
+      <div class="callout" id="gNote" style="margin-top:12px"></div>
+    </div>
+  </section>
+
+  <section class="panel" id="p4" hidden>
+    <div class="card">
+      <h2>One trained model, five ways to sample it <span class="badge measured">measured</span></h2>
+      <div class="small">CIFAR-10, 35.7M-parameter UNet, 200 epochs on one L4 GPU. FID compares 10,000 generated images with the training set; lower is better.</div>
+      <div class="grid two" style="margin-top:10px">
+        <div><svg class="chart" id="fidChart" role="img" aria-label="Measured FID by sampler"></svg></div>
+        <div style="overflow-x:auto"><table class="t" id="fidTable"></table></div>
+      </div>
+      <div class="callout" id="fidNote" style="margin-top:10px"></div>
+      <div class="small" style="margin-top:8px">One training run and one sampling run, so small gaps may be noise. The DDPM paper reports 3.17, on 50,000 samples after about ten times as much training, so the two are not directly comparable.</div>
+    </div>
+    <div class="card">
+      <h2>The same starting noise through each sampler <span class="badge measured">measured</span></h2>
+      <div class="small" style="margin-bottom:10px">Each column starts from the same noise. The DDIM rows agree on what the picture is and only sharpen it. DDPM adds fresh noise at every step, so it ends up somewhere else.</div>
+      <div class="samples"><div class="names"><span>DDIM 10</span><span>DDIM 20</span><span>DDIM 50</span><span>DDIM 100</span><span>DDPM 1,000</span></div><img src="compare_samplers.png" width="822" height="516" loading="lazy" alt="Eight generated CIFAR-10 images per row. The four DDIM rows show the same subjects with more detail as steps increase. The DDPM row shows different subjects."></div>
+    </div>
+    <div class="card">
+      <h2>Training loss <span class="badge measured">measured</span></h2>
+      <div class="small" style="margin-bottom:6px">Mean noise-prediction error per epoch, from epoch 2.</div>
+      <svg class="chart" id="trainChart" role="img" aria-label="Measured training loss by epoch"></svg>
+    </div>
+  </section>
+
+  <footer class="site">Schedule, samplers and guidance are ports of <a href="https://github.com/chizkidd/ddpm-ddim" target="_blank" rel="noopener">chizkidd/ddpm-ddim</a>, with the trained network replaced by the exact answer for 2D mixtures. The repo clips the predicted image inside DDPM; the 2D version does not.</footer>
+</div>
+<script>
+/*__SIM__*/
+</script>
+<script>
+const D = /*__DATA__*/;
+(function () {
+'use strict';
+const $ = (id) => document.getElementById(id);
+const fmt = (x, d = 1) => (x == null ? 'n/a' : Number(x).toLocaleString('en-US', { maximumFractionDigits: d, minimumFractionDigits: 0 }));
+const kpi = (cls, v, l) => `<div class="kpi ${cls || ''}"><div class="v">${v}</div><div class="l">${l}</div></div>`;
+if (window.mlViz) window.mlViz.initTheme('themeBtn');
+const still = window.mlViz ? window.mlViz.reducedMotion() : false;
+const S = DIFF.makeSchedule(), N = 600, R = 1.75;
+/* ---------- tiny chart helpers ---------- */
+function niceTicks(lo, hi, n = 5) {
+  const span = hi - lo, raw = span / n, mag = Math.pow(10, Math.floor(Math.log10(raw)));
+  const step = [1, 2, 2.5, 5, 10].map((m) => m * mag).find((s) => span / s <= n + 1) || mag * 10;
+  const out = []; for (let v = Math.ceil(lo / step) * step; v <= hi + 1e-9; v += step) out.push(+v.toFixed(10)); return out;
+}
+function logTicks(lo, hi) {
+  const out = []; for (let e = Math.floor(Math.log10(lo)); e <= Math.ceil(Math.log10(hi)); e++)
+    for (const m of [1, 2, 5]) { const v = m * Math.pow(10, e); if (v >= lo * 0.999 && v <= hi * 1.001) out.push(v); }
+  return out;
+}
+function scale(lo, hi, a, b, log) {
+  if (log) { const l0 = Math.log(lo), l1 = Math.log(hi); return (v) => a + (Math.log(v) - l0) / (l1 - l0) * (b - a); }
+  return (v) => a + (v - lo) / (hi - lo) * (b - a);
+}
+function barChart(svg, groups, { w = 520, h = 230, fmtV = (v) => fmt(v, 0), yTitle = '', max } = {}) {
+  const m = { l: 44, r: 10, t: 14, b: 34 }, vals = groups.flatMap((g) => g.bars.map((b) => b.v || 0));
+  const top = max || Math.max(...vals) * 1.12, y = scale(0, top, h - m.b, m.t, false), ticks = niceTicks(0, top, 4);
+  const gw = (w - m.l - m.r) / groups.length, nb = groups[0].bars.length, bw = Math.min(34, (gw - 12) / nb);
+  let body = '';
+  ticks.forEach((t) => { body += `<line class="grid-l" x1="${m.l}" x2="${w - m.r}" y1="${y(t)}" y2="${y(t)}"/><text x="${m.l - 6}" y="${y(t) + 4}" text-anchor="end">${fmt(t, t < 10 ? 1 : 0)}</text>`; });
+  groups.forEach((g, i) => {
+    const cx = m.l + gw * (i + .5), x0 = cx - bw * nb / 2;
+    g.bars.forEach((b, j) => {
+      const bx = x0 + j * bw, bh = Math.max(0, y(0) - y(b.v || 0));
+      body += `<rect x="${bx + 1}" y="${y(b.v || 0)}" width="${bw - 2}" height="${bh}" rx="3" fill="${b.color}"><title>${g.label} ${b.name || ''}: ${fmtV(b.v)}</title></rect>`;
+      if (b.v != null) body += `<text x="${bx + bw / 2}" y="${Math.max(m.t + 2, y(b.v) - 4)}" text-anchor="middle" class="lbl-strong lbl-halo" style="font-size:10px">${fmtV(b.v)}</text>`;
+    });
+    body += `<text x="${cx}" y="${h - 14}" text-anchor="middle">${g.label}</text>`;
+  });
+  if (yTitle) body += `<text x="4" y="10">${yTitle}</text>`;
+  svg.innerHTML = body; svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
+}
+function lineChart(svg, series, { w = 900, h = 340, xlog = false, ylog = false, xticks, yfmt = (v) => fmt(v, 0), xfmt = (v) => fmt(v, 0), xTitle = '', yTitle = '', extra = '', overlay = '', xr, yr, endLabels = true } = {}) {
+  const m = { l: 56, r: 118, t: 16, b: 40 }, all = series.flatMap((s) => s.pts);
+  const xs = all.map((p) => p[0]), ys = all.map((p) => p[1]).filter((v) => v > 0 || !ylog);
+  const x0 = xr ? xr[0] : Math.min(...xs), x1 = xr ? xr[1] : Math.max(...xs);
+  const y0 = yr ? yr[0] : (ylog ? Math.min(...ys) / 1.5 : 0), y1 = yr ? yr[1] : Math.max(...ys) * (ylog ? 1.6 : 1.1);
+  const sx = scale(x0, x1, m.l, w - m.r, xlog), sy = scale(y0, y1, h - m.b, m.t, ylog);
+  let b = '';
+  (ylog ? logTicks(y0, y1) : niceTicks(y0, y1, 5)).forEach((t) => { b += `<line class="grid-l" x1="${m.l}" x2="${w - m.r}" y1="${sy(t)}" y2="${sy(t)}"/><text x="${m.l - 6}" y="${sy(t) + 4}" text-anchor="end">${yfmt(t)}</text>`; });
+  (xticks || niceTicks(x0, x1, 6)).forEach((t) => { b += `<line class="axis" x1="${sx(t)}" x2="${sx(t)}" y1="${h - m.b}" y2="${h - m.b + 4}"/><text x="${sx(t)}" y="${h - m.b + 17}" text-anchor="middle">${xfmt(t)}</text>`; });
+  b += `<line class="axis" x1="${m.l}" x2="${w - m.r}" y1="${h - m.b}" y2="${h - m.b}"/>`;
+  if (xTitle) b += `<text x="${(m.l + w - m.r) / 2}" y="${h - 4}" text-anchor="middle">${xTitle}</text>`;
+  if (yTitle) b += `<text x="4" y="11">${yTitle}</text>`;
+  b += extra ? extra({ sx, sy, m, w, h }) : '';
+  series.forEach((s) => {
+    const d = s.pts.map((p, i) => `${i ? 'L' : 'M'}${sx(p[0]).toFixed(1)},${sy(p[1]).toFixed(1)}`).join(' ');
+    b += `<path d="${d}" fill="none" stroke="${s.color}" stroke-width="${s.width || 2.4}" ${s.dash ? `stroke-dasharray="${s.dash}"` : ''} stroke-linejoin="round" stroke-linecap="round"/>`;
+    if (!s.nodots) s.pts.forEach((p) => { b += `<circle cx="${sx(p[0])}" cy="${sy(p[1])}" r="3.6" fill="${s.color}"><title>${s.name}: x=${xfmt(p[0])}, y=${yfmt(p[1])}</title></circle>`; });
+  });
+  b += overlay ? overlay({ sx, sy, m, w, h }) : '';
+  const ends = series.filter((s) => endLabels && s.name && s.pts.length).map((s) => { const l = s.pts[s.pts.length - 1]; return { s, x: sx(l[0]) + 8, y: sy(l[1]) + 4 }; }).sort((a, c) => a.y - c.y);
+  for (let i = 1; i < ends.length; i++) if (ends[i].y - ends[i - 1].y < 14) ends[i].y = ends[i - 1].y + 14;
+  ends.forEach((e) => { b += `<text x="${e.x}" y="${e.y}" class="lbl-halo" style="fill:${e.s.color};font-weight:600">${e.s.name}</text>`; });
+  svg.innerHTML = b; svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
+}
+const seg = (id, fn) => $(id).querySelectorAll('button').forEach((b) => b.onclick = () => { $(id).querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); fn(b.dataset.v); });
+
+/* ---------- canvas ---------- */
+function cloud(cv, layers, paths) {
+  const w = cv.clientWidth; if (!w) return;
+  const k = window.devicePixelRatio || 1, g = cv.getContext('2d'), css = getComputedStyle(document.documentElement);
+  if (cv.width !== Math.round(w * k)) { cv.width = cv.height = Math.round(w * k); }
+  g.setTransform(k, 0, 0, k, 0, 0); g.clearRect(0, 0, w, w);
+  const px = (v) => (v / R + 1) * w / 2, py = (v) => (1 - v / R) * w / 2;
+  layers.forEach(({ x, color, a = 1, r = 2 }) => { g.fillStyle = css.getPropertyValue(color); g.globalAlpha = a; for (let i = 0; i < x.length; i += 2) { g.beginPath(); g.arc(px(x[i]), py(x[i + 1]), r, 0, 6.3); g.fill(); } });
+  if (paths) { g.strokeStyle = css.getPropertyValue('--ink'); g.globalAlpha = .4; g.lineWidth = 1; paths.forEach((p) => { g.beginPath(); p.forEach(([a, b], i) => (i ? g.lineTo(px(a), py(b)) : g.moveTo(px(a), py(b)))); g.stroke(); }); }
+  g.globalAlpha = 1;
+}
+
+/* ---------- 1. two samplers ---------- */
+let name = 'spiral', steps = 10, discr = 'uniform', seed = 1, pos = still ? 1 : 0, playing = !still, last = 0, data, truth, A, B, floorErr, errKey = '';
+function run(resetPos) {
+  const eta = +$('cEta').value;
+  data = DIFF.dataset(name); truth = DIFF.sampleData(data, N, DIFF.rng(900));
+  const eps = DIFF.predictor(data), xT = DIFF.normals(2 * N, DIFF.rng(seed));
+  A = DIFF.ddpmSample(eps, S, xT, { r: DIFF.rng(seed + 50), every: 10 });
+  B = DIFF.ddimSample(eps, S, xT, { steps, eta, discr, r: DIFF.rng(seed + 70), record: true });
+  floorErr = DIFF.slicedW2(DIFF.sampleData(data, N, DIFF.rng(901)), truth);
+  $('vEta').textContent = eta === 0 ? '0 (none)' : fmt(eta, 1);
+  $('hB').textContent = `DDIM, ${steps} steps`;
+  const ea = DIFF.slicedW2(A.x, truth), eb = DIFF.slicedW2(B.x, truth);
+  $('kpis').innerHTML = kpi('a', fmt(ea, 3), 'DDPM distance to true data') + kpi('b', fmt(eb, 3), 'DDIM distance to true data') + kpi('', fmt(floorErr, 3), 'true data against itself') + kpi('', fmt(1000 / steps, 0) + 'x', 'fewer predictor calls with DDIM');
+  $('note1').innerHTML = (eb > 1.6 * Math.max(ea, floorErr) ? `With <b>${steps} steps</b> DDIM lands visibly off the data. Each step assumes the noise prediction stays right for the whole jump, and the jumps are too long. Try more steps, or quadratic spacing, which puts more of the steps near the end.` : eb > 1.2 * Math.max(ea, floorErr) ? `With <b>${steps} steps</b> DDIM gets close, but is still further from the data than DDPM with 1,000. A few more steps, or quadratic spacing, closes most of the gap.` : `With <b>${steps} steps</b> DDIM lands about as close as DDPM does with 1,000.`) +
+    (eta === 0 ? ' DDIM adds no randomness, so each starting point has one fixed destination and the paths are smooth. DDPM paths jitter.' : ' With &eta; above 0, DDIM adds fresh noise at each step, so its paths jitter too.');
+  if (resetPos) { pos = still ? 1 : 0; playing = !still; }
+  sync(); draw(); drawErr();
+}
+const at = (fr, t) => { let i = 0; while (i + 1 < fr.length && fr[i + 1].t >= t) i++; return i; };
+function draw() {
+  const t = Math.round(999 - pos * 1000), ia = at(A.frames, t), ib = at(B.frames, t), bg = { x: truth, color: '--muted', a: .3, r: 1.6 };
+  const tr = (fr, i) => Array.from({ length: 5 }, (_, p) => fr.slice(0, i + 1).map((f) => [f.x[2 * p], f.x[2 * p + 1]]));
+  cloud($('cvA'), [bg, { x: A.frames[ia].x, color: '--c-a', a: .85 }], tr(A.frames, ia));
+  cloud($('cvB'), [bg, { x: B.frames[ib].x, color: '--c-b', a: .85 }], tr(B.frames, ib));
+  $('scrub').value = Math.round(pos * 1000); $('tt').textContent = t < 0 ? 'done' : 't = ' + t;
+}
+const sync = () => { $('play').textContent = playing ? 'Pause' : 'Play'; };
+function tick(now) {
+  if (playing && !$('p1').hidden) { pos = Math.min(1, pos + Math.min(.1, (now - last) / 6000)); if (pos >= 1) { playing = false; sync(); } draw(); }
+  last = now; requestAnimationFrame(tick);
+}
+function drawErr() {
+  if (errKey === name) return; errKey = name;
+  const eps = DIFF.predictor(data), ks = [5, 10, 20, 50, 100, 200], seeds = [1, 2, 3], xs = seeds.map((s) => DIFF.normals(2 * N, DIFF.rng(s)));
+  const mean = (f) => seeds.reduce((t, s, i) => t + f(xs[i], s), 0) / seeds.length;
+  const line = (label, color, o, dash) => ({ name: label, color, dash, pts: ks.map((k) => [k, mean((x, s) => DIFF.slicedW2(DIFF.ddimSample(eps, S, x, { steps: k, r: DIFF.rng(s + 70), ...o }).x, truth))]) });
+  const lines = [line('DDIM, uniform', 'var(--c-b)', {}), line('DDIM, quadratic', 'var(--c-c)', { discr: 'quad' }), line('DDIM, \u03b7 = 1', 'var(--c-d)', { eta: 1 }, '5 3')];
+  const dd = mean((x, s) => DIFF.slicedW2(DIFF.ddpmSample(eps, S, x, { r: DIFF.rng(s + 50) }).x, truth)), fl = seeds.reduce((t, s) => t + DIFF.slicedW2(DIFF.sampleData(data, N, DIFF.rng(910 + s)), truth), 0) / 3;
+  lineChart($('errChart'), [...lines, { name: 'DDPM, 1,000', color: 'var(--c-a)', pts: [[1000, dd]] }], { xlog: true, xr: [5, 1000], xticks: [5, 10, 20, 50, 100, 200, 1000], xTitle: 'predictor calls per sample', yTitle: 'distance to true data', yfmt: (v) => fmt(v, 2), h: 300, endLabels: false,
+    overlay: ({ sx, sy, m, w }) => `<line x1="${m.l}" x2="${w - m.r}" y1="${sy(fl)}" y2="${sy(fl)}" stroke="var(--ink)" stroke-dasharray="4 4" opacity=".6"/><text x="${m.l + 6}" y="${sy(fl) - 6}" class="lbl-halo">true data against itself</text>` });
+  const at10 = lines.map((l) => l.pts[1][1]);
+  $('errNote').innerHTML = `At 10 steps, moving from uniform to quadratic spacing cuts the distance from <b>${fmt(at10[0], 3)}</b> to <b>${fmt(at10[1], 3)}</b> with no extra work. Past about 100 steps there is little left to gain here. A real network also makes prediction errors, which this toy leaves out. Tab 4 shows the real model.`;
+}
+seg('cData', (v) => { name = v; run(true); }); seg('cSteps', (v) => { steps = +v; run(true); }); seg('cDiscr', (v) => { discr = v; run(true); });
+$('cEta').addEventListener('input', () => run(false));
+$('reseed').onclick = () => { seed++; run(true); };
+$('play').onclick = () => { if (pos >= 1) pos = 0; playing = !playing; sync(); };
+$('scrub').oninput = (e) => { pos = +e.target.value / 1000; playing = false; sync(); draw(); };
+
+/* ---------- 2. schedule ---------- */
+const spiral = DIFF.dataset('spiral'), nx0 = DIFF.sampleData(spiral, N, DIFF.rng(11)), nz = DIFF.normals(2 * N, DIFF.rng(12));
+function drawT() {
+  const t = +$('cT').value, ab = S.abar[t], sa = Math.sqrt(ab), sn = Math.sqrt(1 - ab);
+  $('vT').textContent = t;
+  cloud($('cvN'), [{ x: nx0, color: '--muted', a: .3, r: 1.6 }, { x: nx0.map((v, i) => sa * v + sn * nz[i]), color: '--c-c', a: .85 }]);
+  $('kT').innerHTML = kpi('b', fmt(sa, 3), 'data is multiplied by') + kpi('a', fmt(sn, 3), 'noise is multiplied by');
+  const ts = Array.from({ length: 101 }, (_, i) => Math.min(999, i * 10));
+  lineChart($('schChart'), [{ name: 'data', color: 'var(--c-b)', nodots: true, pts: ts.map((q) => [q, Math.sqrt(S.abar[q])]) }, { name: 'noise', color: 'var(--c-a)', nodots: true, pts: ts.map((q) => [q, Math.sqrt(1 - S.abar[q])]) }],
+    { w: 520, h: 250, xr: [0, 1000], yr: [0, 1.05], xticks: [0, 250, 500, 750, 1000], xTitle: 'time t', yTitle: 'multiplier', yfmt: (v) => fmt(v, 2), extra: ({ sx, m, h }) => `<line x1="${sx(t)}" x2="${sx(t)}" y1="${m.t}" y2="${h - m.b}" stroke="var(--ink)" opacity=".6"/>` });
+}
+function initSched() {
+  $('cT').addEventListener('input', drawT); drawT();
+  const E = [5, 20, 200], col = ['var(--c-a)', 'var(--c-d)', 'var(--c-b)'], rows = (e) => D.loss_by_t.filter((r) => r.epoch === e);
+  lineChart($('lossT'), E.map((e, i) => ({ name: `epoch ${e}`, color: col[i], pts: rows(e).map((r) => [(r.t_from + r.t_to) / 2, r.loss]) })), { ylog: true, h: 300, xr: [0, 1000], xticks: [0, 200, 400, 600, 800, 1000], xTitle: 'time t', yTitle: 'noise-prediction error', yfmt: (v) => (v < .001 ? v.toExponential(0) : fmt(v, 3)) });
+  const f = rows(5), l = rows(200), sum = (a) => a.reduce((t, r) => t + r.loss, 0);
+  $('lossNote').innerHTML = `From epoch 5 to 200 the average error falls only <b>${fmt((1 - sum(l) / sum(f)) * 100, 0)}%</b>, because the low-t end dominates it (<b>${fmt(l[0].loss / sum(l) * 100, 0)}%</b> of the total) and hardly moves. At the high-t end, where sampling starts, the error fell by <b>${fmt(f[9].loss / l[9].loss, 0)}x</b>. A flat average hides that.`;
+}
+
+/* ---------- 3. guidance ---------- */
+const cls = DIFF.dataset('classes'), gNoise = DIFF.normals(2 * N, DIFF.rng(21)), gTrue = [0, 1, 2].map((c) => DIFF.sampleData(DIFF.only(cls, c), 250, DIFF.rng(31 + c)));
+let gc = 0;
+const guided = (c, w) => DIFF.ddimSample(DIFF.predictor(cls, c, w), S, gNoise, { steps: 100, discr: 'quad' }).x;
+const away = (c, st) => Math.hypot(st.mean[0] - cls.mu[c][0], st.mean[1] - cls.mu[c][1]);
+let sweep = null;
+function drawG() {
+  const w = +$('cW').value, x = guided(gc, w), st = DIFF.stats(x), cols = ['--c-a', '--c-b', '--c-d'];
+  $('vW').textContent = fmt(w, 2);
+  cloud($('cvG'), [...gTrue.map((p, c) => ({ x: p, color: cols[c], a: .28, r: 1.8 })), { x, color: '--c-c', a: .8 }]);
+  $('kG').innerHTML = kpi('c', fmt(st.std, 3), `spread of samples (true class: ${fmt(cls.s, 2)})`) + kpi('', fmt(away(gc, st), 3), 'distance from the true class centre') + kpi('', w > 0 ? '2' : '1', 'predictor passes per step');
+  if (!sweep) { sweep = [0, .5, 1, 2, 3, 4, 6, 8].map((q) => { const s = DIFF.stats(guided(0, q)); return [q, s.std, away(0, s)]; }); }
+  lineChart($('gChart'), [{ name: 'spread', color: 'var(--c-c)', pts: sweep.map((r) => [r[0], r[1]]) }, { name: 'off centre', color: 'var(--warn)', pts: sweep.map((r) => [r[0], r[2]]) }], { w: 520, h: 250, xr: [0, 8], xticks: [0, 2, 4, 6, 8], xTitle: 'guidance w (class A)', yfmt: (v) => fmt(v, 2), extra: ({ sx, m, h }) => `<line x1="${sx(w)}" x2="${sx(w)}" y1="${m.t}" y2="${h - m.b}" stroke="var(--ink)" opacity=".6"/>` });
+  $('gNote').innerHTML = w === 0 ? 'At w = 0 this is the plain class-conditional model, and the samples cover the class.' : `At w = ${fmt(w, 2)} the samples are bunched together and pushed away from the other classes. They are easier to tell apart, but they no longer match the real class. That is the trade: clearer class identity for less variety.` + ' The repo supports guidance, but has no trained guided run yet, so there is no measured version of this tab.';
+}
+function initG() { seg('cCls', (v) => { gc = +v; drawG(); }); $('cW').addEventListener('input', drawG); drawG(); }
+
+/* ---------- 4. measured ---------- */
+function initReal() {
+  const lab = (r) => r.sampler.startsWith('ddim') ? `DDIM ${r.nfe}` : 'DDPM 1,000';
+  barChart($('fidChart'), D.eval.map((r) => ({ label: lab(r), bars: [{ v: r.fid, color: r.sampler.startsWith('ddim') ? 'var(--c-b)' : 'var(--c-a)' }] })), { w: 520, h: 240, yTitle: 'FID (lower is better)', fmtV: (v) => v.toFixed(1) });
+  $('fidTable').innerHTML = '<tr><th>sampler</th><th>network calls</th><th>FID</th><th>Inception Score</th><th>sample + score time</th></tr>' + D.eval.map((r) => `<tr><td>${lab(r)}</td><td>${fmt(r.nfe, 0)}</td><td>${r.fid.toFixed(1)}</td><td>${r.is.toFixed(2)}</td><td>${r.seconds > 3600 ? fmt(r.seconds / 3600, 1) + ' h' : fmt(r.seconds / 60, 0) + ' min'}</td></tr>`).join('');
+  const f = (n) => D.eval.find((r) => r.nfe === n), a = f(50), b = f(1000);
+  $('fidNote').innerHTML = `DDPM scores best (<b>${fmt(b.fid, 1)}</b>), but took <b>${fmt(b.seconds / a.seconds, 0)}x</b> as long as DDIM with 50 steps (<b>${fmt(a.fid, 1)}</b>). In the 2D toy, where predictions are perfect, that gap closes by about 100 steps. With this network it does not, so step count alone may not explain it. The repo does not test what else does.`;
+  lineChart($('trainChart'), [{ name: 'loss', color: 'var(--c-c)', nodots: true, pts: D.train.slice(1) }], { h: 240, xr: [0, 200], xticks: [0, 50, 100, 150, 200], xTitle: 'epoch', yfmt: (v) => fmt(v, 3) });
+}
+
+/* ---------- boot ---------- */
+run(true); requestAnimationFrame((t) => { last = t; tick(t); });
+const inits = { p2: initSched, p3: initG, p4: initReal }, redraw = { p1: draw, p2: drawT, p3: drawG }, done = {};
+let cur = 'p1';
+if (window.mlViz) window.mlViz.initTabs({ tablistId: 'tabs', slugs: { p1: 'samplers', p2: 'schedule', p3: 'guidance', p4: 'cifar10' }, onSelect: (p) => { cur = p; if (inits[p] && !done[p]) { done[p] = true; inits[p](); } else redraw[p]?.(); } });
+const again = () => redraw[cur]?.();
+window.addEventListener('resize', again);
+new MutationObserver(again).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', again);
+})();
+</script>
+</body>
+</html>

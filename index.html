@@ -46,6 +46,11 @@
       <p>Step through the tiles and watch the online softmax keep a running max and rescale, without ever storing the full attention matrix. Checked against naive attention live.</p>
       <span class="badge simulated">computed live</span>
     </a>
+    <a class="card vcard" href="diffusion-sampling/">
+      <div class="tag">Generative models</div><h2>Diffusion Sampling: DDPM vs DDIM</h2>
+      <p>Send the same noise through both samplers, change the step count and spacing, push classifier-free guidance too far, and compare with FID measured on a CIFAR-10 model trained from scratch.</p>
+      <span class="badge measured">measured</span> <span class="badge simulated">computed live</span>
+    </a>
     <a class="card vcard" href="moe-routing/">
       <div class="tag">Architectures</div><h2>Mixture-of-Experts Routing &amp; Capacity</h2>
       <p>Watch top-k tokens overflow expert capacity buffers, compare router collapse against Switch aux loss and DeepSeek aux-loss-free bias, and explore active vs total serving memory.</p>

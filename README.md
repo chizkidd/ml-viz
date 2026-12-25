@@ -7,6 +7,7 @@ Interactive explainers for ML, RL, optimization, architectures, speech, and LLM 
 | `inference-playground/` | Continuous batching (prefill budgets, KV admission caps, closed + open loop), paged KV cache + measured pool breakdown, decode roofline + KV crossover + A100/H100 predictions, and Stage 12 &rarr; 13 &rarr; 14 vs vLLM with Graph-in-Batch paradox &amp; ablations. Real Tesla T4 numbers from [mini-vllm](https://github.com/chizkidd/mini-vllm). | ready |
 | `speculative-decoding/` | Token-by-token draft/verify/rollback, the exact speedup law `E[tokens]/(k·c + v)`, and real T4 measurements from [mini-vllm](https://github.com/chizkidd/mini-vllm) Stages 6–11 showing why int8 and speculation fail to multiply. | ready |
 | `flashattention-tiling/` | Tile-by-tile FlashAttention with online softmax, verified against naive attention in the browser. Single file. | ready |
+| `diffusion-sampling/` | DDPM vs DDIM from the same noise with an exact 2D noise predictor, step count and spacing, the noise schedule, classifier-free guidance, and FID/IS measured on a CIFAR-10 model from [ddpm-ddim](https://github.com/chizkidd/ddpm-ddim). | ready |
 | `moe-routing/` | Sparse top-k routing &amp; capacity overflow (dropped tokens), router collapse vs Switch aux loss vs DeepSeek-V3 aux-loss-free bias, and active vs total serving memory roofline. | ready |
 | `muon-optimizers/` | Step-by-step quintic Newton-Schulz orthogonalization with exact singular values, SGD/Momentum/AdamW/Muon comparison on ill-conditioned matrices, and MuonClip per-head QK-logit clipping. | ready |
 | `igbo-tone-loss/` | Tone and dot-below mark probe on 21 single-speaker clips with inline audio, acoustic/export-chain audit metadata, language-based `analysis_group`s + Historical toggle, 8-class base-letter-aware alignment (`0/32` headline + alignment ambiguity), Levenshtein CER/WER profiles, and exact DP resample distributions + LOO ranges. Data from [omniASR-igbo-blindspots](https://huggingface.co/datasets/Chiz/omniASR-igbo-blindspots) / [igbo-asr-tonal-evaluation](https://github.com/chizkidd/igbo-asr-tonal-evaluation). | ready |
@@ -23,7 +24,7 @@ Every page loads `shared/theme.css` and `shared/ui.js` (persisted dark/light the
 ## Build & verify everything
 
 ```bash
-sh scripts/check.sh                # rebuilds all pages and runs all 8 test suites
+sh scripts/check.sh                # rebuilds all pages and runs all 9 test suites
 sh scripts/check.sh --check-clean  # also fails if generated index.html drifted (run in CI)
 ```
 
@@ -32,6 +33,7 @@ Requires `python3`, `node`, and `numpy` (for the `td-lambda` Node-vs-NumPy cross
 ## Extracting measured data
 - **`inference-playground/`**: `python3 inference-playground/extract_data.py /path/to/mini-vllm/results > inference-playground/data.json && python3 inference-playground/build.py`
 - **`speculative-decoding/`**: `python3 speculative-decoding/extract_data.py /path/to/mini-vllm/results > speculative-decoding/data.json && python3 speculative-decoding/build.py`
+- **`diffusion-sampling/`**: `python3 diffusion-sampling/extract_data.py /path/to/ddpm-ddim > diffusion-sampling/data.json && python3 diffusion-sampling/build.py`
 - **`igbo-tone-loss/`**: `python3 igbo-tone-loss/extract_data.py /path/to/igbo-asr-tonal-evaluation-research > igbo-tone-loss/data.json && python3 igbo-tone-loss/build.py`
 
 Every builder also supports `--inline` (`python3 <folder>/build.py --inline`) to write a single standalone `index.inline.html` with `shared/theme.css` and `shared/ui.js` inlined.
