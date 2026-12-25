@@ -9,7 +9,13 @@
 <meta property="og:title" content="Igbo Tone-Loss Explorer — ml-viz">
 <meta property="og:description" content="Clip-by-clip diagnostic probe of Igbo tone and dot-below marks in facebook/omniASR-CTC-1B across 21 recordings, aligned with docs/ANALYSIS_SPEC.md.">
 <meta property="og:url" content="https://chizkidd.github.io/ml-viz/igbo-tone-loss/">
-<meta name="twitter:card" content="summary">
+<!--share:start-->
+<meta property="og:image" content="https://chizkidd.github.io/ml-viz/shared/previews/igbo-tone-loss.png?v=affd79bb">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Igbo tone-loss explorer: Does a speech model keep Igbo&#x27;s tone marks? Test your own text">
+<meta name="twitter:card" content="summary_large_image">
+<!--share:end-->
 <link rel="stylesheet" href="../shared/theme.css">
 <style>
   .split { display: grid; grid-template-columns: minmax(230px, .64fr) minmax(0, 1.6fr); gap: 14px; align-items: start; }
@@ -43,6 +49,15 @@
   .collide { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px; margin-top: 10px; }
   .collide .g { background: var(--surface-2); border-radius: 10px; padding: 10px 12px; }
   .collide .g b { font-size: 1.05rem; display: block; margin-bottom: 4px; }
+  .own { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin: 12px 0; }
+  @media (max-width: 760px) { .own { grid-template-columns: minmax(0, 1fr); } }
+  .own label { display: block; font-size: .85rem; color: var(--muted); margin-bottom: 4px; }
+  .own textarea { width: 100%; min-height: 92px; resize: vertical; font: 1.1rem/1.6 var(--sans); padding: 9px 11px; border: 1px solid var(--line); border-radius: 9px; background: var(--surface); color: var(--ink); }
+  .own textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .pairs { display: flex; flex-wrap: wrap; gap: 8px 3px; width: fit-content; max-width: 100%; margin-top: 10px; }
+  .pr { min-width: 1.75em; border-radius: 7px; background: var(--surface-2); text-align: center; font-size: 1.1rem; line-height: 1.7; border-bottom: 3px solid transparent; }
+  .pr i { display: block; font-style: normal; padding: 0 4px; } .pr i + i { border-top: 1px solid var(--line); }
+  .pr.correct { border-color: var(--c-b); } .pr.wrong { border-color: var(--c-c); } .pr.missing { border-color: var(--c-a); } .pr.added { border-color: var(--c-d); } .pr.base { border-color: var(--bad); }
   .meta-box { margin-top: 10px; padding: 10px 12px; border-radius: 10px; background: var(--surface-2); font-size: .86rem; color: var(--muted); }
   .meta-box b { color: var(--ink); }
 </style>
@@ -67,6 +82,7 @@
     <button class="tab" role="tab" aria-selected="false" data-p="p3">3. Mark families</button>
     <button class="tab" role="tab" aria-selected="false" data-p="p4">4. Aligned marks</button>
     <button class="tab" role="tab" aria-selected="false" data-p="p5">5. Exact resampling &amp; CER</button>
+    <button class="tab" role="tab" aria-selected="false" data-p="p6">6. Try your own</button>
   </div>
 
   <!-- ===== 1. CLIPS ===== -->
@@ -220,6 +236,37 @@
     </div>
   </section>
 
+  <!-- ===== 6. YOUR OWN TEXT ===== -->
+  <section class="panel" id="p6" hidden>
+    <div class="card">
+      <div class="row-head"><h2>Which marks did your model keep?</h2><span class="badge simulated">computed live</span></div>
+      <div class="small">Paste the correct text and what your speech model wrote. This uses the same letter matching as the tabs above, for any language that adds marks to letters. Your text stays in your browser.</div>
+      <div class="own">
+        <div><label for="ownRef">Correct text</label><textarea id="ownRef" maxlength="400" spellcheck="false" autocomplete="off"></textarea></div>
+        <div><label for="ownOut">What the model wrote</label><textarea id="ownOut" maxlength="400" spellcheck="false" autocomplete="off"></textarea></div>
+      </div>
+      <div class="controls">
+        <div class="ctl" style="min-width:auto"><label>Start from an example</label><div class="seg" id="ownEx"><button data-v="8" type="button">Igbo, clip 08</button><button data-v="10" type="button">Yoruba, clip 10</button><button data-v="vi" type="button">Vietnamese, made up</button></div></div>
+        <div class="ctl" style="min-width:auto"><label>Count</label><div class="seg" id="ownFam"><button data-v="any" aria-pressed="true" type="button">Every mark</button><button data-v="tone" aria-pressed="false" type="button">Grave, acute, macron</button><button data-v="dot" aria-pressed="false" type="button">Dot below</button></div></div>
+        <button class="btn" id="ownClear" type="button">Clear</button>
+      </div>
+      <div class="grid kpis" id="ownK"></div>
+      <div class="callout" id="ownNote" style="margin-top:12px"></div>
+      <span class="lbl">Letter by letter (correct text above, model below)</span>
+      <div class="pairs" id="ownPairs"></div>
+      <div class="legend" style="margin-top:10px"><span><i style="background:var(--c-b)"></i>mark kept</span><span><i style="background:var(--c-c)"></i>changed, or only part kept (ọ̀ to ọ)</span><span><i style="background:var(--c-a)"></i>mark missing</span><span><i style="background:var(--c-d)"></i>mark added</span><span><i style="background:var(--bad)"></i>marked, but the letter itself is wrong</span></div>
+    </div>
+    <div class="card">
+      <h2>How to read this</h2>
+      <ul class="small" style="margin:6px 0 0 18px;padding:0;color:var(--ink)">
+        <li>Letters are matched first, ignoring marks, capitals, spaces and punctuation. A mark counts as kept only if its letter is right.</li>
+        <li>Text stored in different Unicode forms is treated as the same. <a href="../tone-marks-in-text/">Why that matters</a>.</li>
+        <li>Marks that are not in Unicode as separate marks, such as the bar in &ldquo;đ&rdquo;, count as part of the letter.</li>
+        <li>A few sentences can show you what to look for. They cannot tell you how good a model is.</li>
+      </ul>
+    </div>
+  </section>
+
 <!--site:start-->
   <nav class="next" aria-label="Learning path"><span class="where">Path: <b>Igbo speech and text</b>, 1 of 2</span> <a href="../tone-marks-in-text/">Next: How Tone Marks Break Text &rarr;</a></nav>
   <section class="src" aria-labelledby="srcH">
@@ -270,7 +317,7 @@ function seg(id, vals, cur, cb, label) {
 
 /* ---------- mark counting & families ---------- */
 const TONE = new Set([0x300, 0x301, 0x304]), DOT = new Set([0x323]), COUNTED = new Set([0x300, 0x301, 0x304, 0x323]);
-const FAM_SETS = { all: COUNTED, tone: TONE, dot: DOT };
+const FAM_SETS = { all: COUNTED, tone: TONE, dot: DOT, any: { has: () => true } };   // `any` is for pasted text in other languages
 const MARKNAME = { 0x300: 'grave', 0x301: 'acute', 0x304: 'macron', 0x323: 'dot-below' };
 
 function clusters(s) { const out = []; for (const ch of s.normalize('NFD')) { if (/\p{M}/u.test(ch) && out.length) out[out.length - 1] += ch; else out.push(ch); } return out; }
@@ -368,7 +415,7 @@ function alUnits(str) {
     if (!/\p{L}/u.test(ch)) { cur = null; continue; }
     cur = { base: ch.toLowerCase(), marks: [] }; out.push(cur);
   }
-  out.forEach((u) => { u.set = new Set(u.marks.filter((x) => COUNTED.has(x))); u.txt = (u.base + String.fromCodePoint(...u.marks)).normalize('NFC'); });
+  out.forEach((u) => { u.set = new Set(u.marks); u.txt = (u.base + String.fromCodePoint(...u.marks)).normalize('NFC'); });
   return out;
 }
 function alignUnits(R, O) {
@@ -388,7 +435,7 @@ function alignUnits(R, O) {
   }
   return pairs.reverse();
 }
-function labelMarks(arr) { return arr.map((x) => MARKNAME[x]).join('+'); }
+function labelMarks(arr) { return arr.map((x) => MARKNAME[x] || 'U+' + x.toString(16).toUpperCase().padStart(4, '0')).join('+'); }
 function alignRowDetailed(r, fam = 'tone', rule = 'aware') {
   const cacheKey = `_al_${fam}_${rule}`;
   if (r[cacheKey]) return r[cacheKey];
@@ -805,14 +852,79 @@ function drawScatter() {
   $('scatNote').innerHTML = `Exploratory Pearson correlation across ${n} dependent clips under <b>${EP.label}</b>: <b>r = ${r.toFixed(2)}</b> (${strength}). Compare <span class="mono">strict CER</span> vs <span class="mono">base-letters CER</span> to see how much transcription error remains with every mark removed (0.180 pooled overall; 0.121 on <span class="mono">igbo_tonal_pilot</span>).`;
 }
 
-window.__ig = { alignRowDetailed, exactResampleDist, looRange, ROWS, ERR_PROFILES };
+/* =========================================================
+   6. YOUR OWN TEXT: the scoring rules of extract_data.py, in the page
+   ========================================================= */
+function normalizeText(text, profile = 'strict') {
+  let t = text.normalize('NFC').toLowerCase().replace(/['\u2019\u2018\u02bc`]/g, '').replace(/[-\u2010-\u2014]/g, ' ').replace(/[\p{P}\p{S}]/gu, '').replace(/\s+/g, ' ').trim();
+  if (profile === 'tone') t = stripTone(t);
+  if (profile === 'base') t = t.normalize('NFD').replace(/\p{M}/gu, '').normalize('NFC');
+  return t;
+}
+function levenshtein(a, b) {
+  let prev = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i++) {
+    const row = [i];
+    for (let j = 1; j <= b.length; j++) row[j] = Math.min(prev[j] + 1, row[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    prev = row;
+  }
+  return prev[b.length];
+}
+function cerEdits(ref, hyp, profile) { const r = [...normalizeText(ref, profile)]; return [levenshtein(r, [...normalizeText(hyp, profile)]), r.length]; }
+/* how many letter matchings score equally well; above 1, single letters can be paired differently */
+function countAlignments(R, O) {
+  const n = R.length, m = O.length; let S = Array.from({ length: m + 1 }, (_, j) => -j), W = new Array(m + 1).fill(1);
+  for (let i = 1; i <= n; i++) {
+    const s = [-i], w = [1];
+    for (let j = 1; j <= m; j++) {
+      const d = S[j - 1] + (R[i - 1].base === O[j - 1].base ? 2 : -1), u = S[j] - 1, l = s[j - 1] - 1, b = Math.max(d, u, l);
+      s[j] = b; w[j] = Math.min(1e9, (d === b ? W[j - 1] : 0) + (u === b ? W[j] : 0) + (l === b ? w[j - 1] : 0));
+    }
+    S = s; W = w;
+  }
+  return W[m];
+}
+function scoreOwn(gt, out, fam) {
+  const row = { gt, out }, a = alignRowDetailed(row, fam, 'aware');
+  return { a, pairs: row._pairs, n: countAlignments(alUnits(gt), alUnits(out)), strict: cerEdits(gt, out, 'strict'), base: cerEdits(gt, out, 'base') };
+}
+const OWN_VI = ['Tiếng Việt có sáu thanh.', 'Tiêng Viet có sau thanh'];
+let ownFam = 'any';
+function drawOwn() {
+  const gt = $('ownRef').value, out = $('ownOut').value, r = scoreOwn(gt, out, ownFam), a = r.a, rate = ([d, n]) => (n ? pct(d / n) : 'n/a');
+  const added = a.inserted + a.hyp_on_mismatched + a.hyp_on_extra_letter, lostLetter = a.base_substituted + a.base_deleted;
+  $('ownK').innerHTML = kpi('b', `${a.correct} of ${a.expected}`, 'marked letters kept') + kpi('a', a.missing, 'mark missing') + kpi('c', a.wrong, 'changed, or only part kept') + kpi('', added, 'marks added') + kpi('', rate(r.strict), 'character errors') + kpi('', rate(r.base), 'character errors, ignoring marks');
+  const s = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+  let note;
+  if (!gt.trim() || !out.trim()) note = 'Fill in both boxes to compare them.';
+  else if (!a.expected) note = `The correct text has no marks of this kind${added ? `, but the model added ${s(added, 'mark')}` : ''}.`;
+  else {
+    note = `The model kept <b>${a.correct} of ${s(a.expected, 'marked letter')}</b> (${pct(a.correct / a.expected, 0)}).`;
+    if (lostLetter) note += ` ${lostLetter} of the others ${lostLetter === 1 ? 'is' : 'are'} on a letter the model got wrong or left out, so ${lostLetter === 1 ? 'its mark cannot' : 'their marks cannot'} be judged.`;
+    if (r.strict[1] && r.strict[0] / r.strict[1] > r.base[0] / r.base[1]) note += ` The error rate falls from ${rate(r.strict)} to ${rate(r.base)} when marks are ignored, so ${r.base[0] ? 'part' : 'all'} of it comes from marks alone.`;
+  }
+  if (gt.trim() && out.trim() && r.n > 1) note += ` The letters can be matched in ${r.n >= 1e9 ? 'very many' : r.n.toLocaleString('en-US')} equally good ways, so single pairs below may be arbitrary.`;
+  $('ownNote').innerHTML = note;
+  const cls = new Map(a.items.map((it) => [it.a || it.b, { correct: 'correct', wrong: 'wrong', missing: 'missing', inserted: 'added', hyp_on_extra_letter: 'added' }[it.k] || 'base']));
+  $('ownPairs').innerHTML = r.pairs.map(([x, y]) => `<span class="pr ${cls.get(x) || cls.get(y) || ''}"><i>${x ? esc(x.txt) : '&middot;'}</i><i>${y ? esc(y.txt) : '&middot;'}</i></span>`).join('') || '<span class="small">Nothing to compare yet.</span>';
+}
+function initOwn() {
+  const set = (gt, out) => { $('ownRef').value = gt; $('ownOut').value = out; drawOwn(); };
+  $('ownEx').querySelectorAll('button').forEach((b) => { b.onclick = () => { const r = ROWS.find((x) => String(x.id) === b.dataset.v); if (r) set(r.gt, r.out); else set(...OWN_VI); }; });
+  $('ownFam').querySelectorAll('button').forEach((b) => { b.onclick = () => { $('ownFam').querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); ownFam = b.dataset.v; drawOwn(); }; });
+  $('ownClear').onclick = () => { set('', ''); $('ownRef').focus(); };
+  $('ownRef').oninput = $('ownOut').oninput = drawOwn;
+  const first = ROWS.find((x) => x.id === 8); set(first.gt, first.out);
+}
+
+window.__ig = { scoreOwn, cerEdits, countAlignments, alUnits, OWN_VI, alignRowDetailed, exactResampleDist, looRange, ROWS, ERR_PROFILES };
 
 drawClip();
-const tabInits = { p2: initScore, p3: initTypes, p4: initAlign, p5: initChecks };
+const tabInits = { p2: initScore, p3: initTypes, p4: initAlign, p5: initChecks, p6: initOwn };
 if (window.mlViz) {
   window.mlViz.initTabs({
     tablistId: 'tabs',
-    slugs: { p1: 'clips', p2: 'scoreboard', p3: 'marks', p4: 'aligned', p5: 'checks' },
+    slugs: { p1: 'clips', p2: 'scoreboard', p3: 'marks', p4: 'aligned', p5: 'checks', p6: 'try' },
     onSelect: (pid) => { if (!seen[pid]) { seen[pid] = true; tabInits[pid]?.(); } },
   });
 }

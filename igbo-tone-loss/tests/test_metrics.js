@@ -77,4 +77,18 @@ const looPilot = ig.looRange(pilotRows, (sub) => { const t = ig.totFam(sub, 'all
 near(looPilot[0], 0.75, 1e-3, 'pilot LOO min');
 near(looPilot[1], 0.889, 1e-3, 'pilot LOO max');
 
+// 4. Your own text: the page's scoring must give the numbers extract_data.py stored, on every clip
+for (const r of ig.ROWS) {
+  for (const [p, k] of [['strict', 'cer_strict'], ['tone', 'cer_tone'], ['base', 'cer_base']]) assert.deepStrictEqual([...ig.cerEdits(r.gt, r.out, p)], [r[k + '_d'], r[k + '_n']], `clip ${r.clip_id} ${p}`);
+  assert.strictEqual(ig.countAlignments(ig.alUnits(r.gt), ig.alUnits(r.out)), r.n_opt, `clip ${r.clip_id} ambiguity`);
+  for (const f of ['tone', 'dot', 'all']) {
+    const own = ig.scoreOwn(r.gt, r.out, f).a, row = ig.alignRowDetailed(r, f, 'aware');
+    for (const k of ['correct', 'wrong', 'missing', 'base_substituted', 'base_deleted', 'inserted', 'expected', 'produced']) assert.strictEqual(own[k], row[k], `clip ${r.clip_id} ${f} ${k}`);
+  }
+}
+const vi = ig.scoreOwn(...ig.OWN_VI, 'any').a;   // iế->iê wrong, iệ->ie missing, ó kept, á missing
+assert.deepStrictEqual([vi.expected, vi.correct, vi.wrong, vi.missing], [4, 1, 1, 2]);
+assert.strictEqual(ig.scoreOwn(ig.OWN_VI[0], ig.OWN_VI[0].normalize('NFD'), 'any').a.correct, 4, 'Unicode form must not matter');
+const none = ig.scoreOwn('', '', 'any'); assert.strictEqual(none.a.expected, 0); assert.strictEqual(none.pairs.length, 0);
+
 console.log('igbo-tone-loss tests: OK (0/32 headline + exact DP support=169 + LOO + 21 audio clips verified)');
