@@ -10,10 +10,10 @@
 <meta property="og:description" content="Real CIFAR-10 reconstructions from a ViT-B, compared with simple guesses, plus measured accuracy against training time.">
 <meta property="og:url" content="https://chizkidd.github.io/ml-viz/masked-autoencoder/">
 <!--share:start-->
-<meta property="og:image" content="https://chizkidd.github.io/ml-viz/shared/previews/masked-autoencoder.png?v=0ecfdef1">
+<meta property="og:image" content="https://chizkidd.github.io/ml-viz/shared/previews/masked-autoencoder.png?v=c546f0a7">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="Masked Autoencoders: Hide 75% of an image and see what the model fills in">
+<meta property="og:image:alt" content="Masked Autoencoders: Hide 10% to 90% of an image and see what the model fills in">
 <meta name="twitter:card" content="summary_large_image">
 <!--share:end-->
 <!--__THEME__-->
@@ -26,7 +26,7 @@
   .views { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; margin-top: 12px; }
   .views h3 { margin: 6px 0 2px; font-size: .92rem; }
   .views .none { aspect-ratio: 1; display: grid; place-items: center; text-align: center; border: 1px dashed var(--line); border-radius: 8px; padding: 10px; }
-  .own[hidden], .views [hidden] { display: none; }
+  .own[hidden], .ratio[hidden], .views [hidden] { display: none; }
   @media (max-width: 760px) { .views { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 </style>
 <!--__UI__-->
@@ -55,17 +55,19 @@
         <div class="small">Each image is cut into 64 patches of 4 by 4 pixels. The encoder only ever sees the patches left showing.</div></div></div>
       <div class="thumbs" id="thumbs"></div>
       <div class="controls" style="margin-top:12px">
-        <div class="ctl" style="min-width:auto"><label>Hidden patches</label><div class="seg" id="cMode"><button data-v="model" aria-pressed="true" type="button">As the model saw it</button><button data-v="own" aria-pressed="false" type="button">Choose your own</button></div></div>
+        <div class="ctl" style="min-width:auto"><label>Hidden patches</label><div class="seg" id="cMode"><button data-v="ratio" aria-pressed="true" type="button">10% to 90%</button><button data-v="model" aria-pressed="false" type="button">75%, as trained</button><button data-v="own" aria-pressed="false" type="button">Your own mask</button></div></div>
+        <div class="ctl ratio"><label for="mR">Share hidden <span class="val" id="wM"></span></label><input type="range" id="mR" min="10" max="90" step="10" value="70"></div>
         <div class="ctl own" hidden><label for="cR">Share hidden <span class="val" id="vR"></span></label><input type="range" id="cR" min="0.1" max="0.95" step="0.05" value="0.75"></div>
         <div class="own" hidden><button class="btn" id="shuffle" type="button">Hide different patches</button></div>
       </div>
       <div class="views">
         <div><canvas class="px" width="32" height="32" id="vO" role="img" aria-label="Original image"></canvas><h3>Original</h3></div>
         <div><canvas class="px" width="32" height="32" id="vM" role="img" aria-label="Image with patches hidden"></canvas><h3>What the encoder sees</h3><div class="small" id="tM"></div></div>
-        <div><canvas class="px" width="32" height="32" id="vP" role="img" aria-label="Model reconstruction"></canvas><div class="none small" id="nP" hidden>The repo has saved model output for the 75% masks only.</div><h3 style="color:var(--c-b)">Model's picture</h3><div class="small" id="tP"></div></div>
+        <div><canvas class="px" width="32" height="32" id="vP" role="img" aria-label="Model reconstruction"></canvas><div class="none small" id="nP" hidden>No model output for a mask you make up. The model does not run in this page.</div><h3 style="color:var(--c-b)">Model's picture</h3><div class="small" id="tP"></div></div>
         <div><canvas class="px" width="32" height="32" id="vN" role="img" aria-label="Average of nearby visible pixels"></canvas><h3 style="color:var(--c-a)">Average of nearby pixels</h3><div class="small" id="tN"></div></div>
         <div><canvas class="px" width="32" height="32" id="vF" role="img" aria-label="Each hidden patch at its own true brightness"></canvas><h3>Only what is borrowed</h3><div class="small">from the answer</div></div>
       </div>
+      <p class="small" id="cap1" style="margin:12px 0 0">The reconstructions reuse each hidden patch's true mean and variance, so overall brightness and contrast are given, not predicted. The model was trained at 75% masking only, whatever share is hidden here. Pictures are 32 by 32 pixels, enlarged without smoothing.</p>
       <div class="callout" id="note1" style="margin-top:14px"></div>
     </div>
   </section>
@@ -77,6 +79,12 @@
       <svg class="chart" id="corrChart" style="margin-top:10px" role="img" aria-label="Correlation with hidden detail for each image"></svg>
       <div class="legend"><span><i style="background:var(--c-b)"></i>model</span><span><i style="background:var(--c-a)"></i>average of nearby pixels, no learning</span></div>
       <div class="callout" id="corrNote" style="margin-top:10px"></div>
+    </div>
+    <div class="card">
+      <h2>What if more or less is hidden? <span class="badge measured">measured on 8 images</span></h2>
+      <div class="small">The same score, averaged over the 8 images, for one model trained at 75% masking. A patch hidden at one share stays hidden at every higher one.</div>
+      <svg class="chart" id="ratioChart" style="margin-top:10px" role="img" aria-label="Detail match against share of patches hidden, model and nearby pixels"></svg>
+      <div class="callout" id="ratioNote" style="margin-top:10px"></div>
     </div>
     <div class="card">
       <h2>Loss while pretraining <span class="badge measured">measured</span></h2>
@@ -121,10 +129,10 @@
   <section class="src" aria-labelledby="srcH">
     <h2 id="srcH">Where this came from</h2>
     <dl>
-      <dt>Data</dt><dd>Pictures and accuracy from <a href="https://github.com/chizkidd/masked-autoencoder/tree/f164fec/results" target="_blank" rel="noopener">masked-autoencoder at <span class="mono">f164fec</span></a>, 24 December 2026.</dd>
+      <dt>Data</dt><dd>Accuracy, loss and the 75% pictures from <a href="https://github.com/chizkidd/masked-autoencoder/tree/f164fec/results" target="_blank" rel="noopener">masked-autoencoder at <span class="mono">f164fec</span></a>, 24 December 2026. The 10% to 90% pictures were made later from the trained model with <a href="https://github.com/chizkidd/masked-autoencoder/blob/403dafc/train.py" target="_blank" rel="noopener">train.py at 403dafc</a> in visualize mode. Those files are not in the repo.</dd>
       <dt>Hardware</dt><dd>One L4 GPU per run, about 11.9 hours over four runs.</dd>
       <dt>Runs</dt><dd>One run of each recipe, so differences of about a point are uncertain.</dd>
-      <dt>Check</dt><dd><a href="https://github.com/chizkidd/ml-viz/blob/main/masked-autoencoder/extract_data.py" target="_blank" rel="noopener">The extraction script</a> on that commit gives this page's data exactly. <a href="https://github.com/chizkidd/ml-viz/blob/main/masked-autoencoder/tests/test_mae.js" target="_blank" rel="noopener">See the tests.</a></dd>
+      <dt>Check</dt><dd><a href="https://github.com/chizkidd/ml-viz/blob/main/masked-autoencoder/extract_data.py" target="_blank" rel="noopener">The extraction script</a> rebuilds this page's data from that commit plus the 10% to 90% picture files. <a href="https://github.com/chizkidd/ml-viz/blob/main/masked-autoencoder/tests/test_mae.js" target="_blank" rel="noopener">See the tests.</a></dd>
     </dl>
   </section>
 <!--site:end-->
@@ -200,7 +208,7 @@ function lineChart(svg, series, { w = 900, h = 340, xlog = false, ylog = false, 
   svg.innerHTML = b; svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
 }
 const seg = (id, fn) => $(id).querySelectorAll('button').forEach((b) => b.onclick = () => { $(id).querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); fn(b.dataset.v); });
-const imgs = MAE.decode(D.images), recon = MAE.decode(D.recon), masks = D.masks.map((s) => [...s].map(Number));
+const imgs = MAE.decode(D.images), recon = MAE.decode(D.recon), masks = D.masks.map((s) => [...s].map(Number)), sets = MAE.ratioSets(imgs, D.ratios.level, D.ratios.fill);
 const NAMES = ['cat', 'ship', 'ship', 'plane', 'frog', 'frog', 'car', 'frog'];
 function paint(cv, img) {
   const g = cv.getContext('2d'), o = g.createImageData(32, 32);
@@ -209,32 +217,35 @@ function paint(cv, img) {
 }
 
 /* ---------- 1. hide and rebuild ---------- */
-let who = 0, own = false, seed = 1;
+let who = 0, mode = 'ratio', seed = 1;
 $('thumbs').innerHTML = NAMES.map((n, i) => `<button type="button" aria-pressed="${i === 0}" aria-label="Image ${i + 1}, ${n}"><canvas class="px" width="32" height="32"></canvas></button>`).join('');
 $('thumbs').querySelectorAll('button').forEach((b, i) => { paint(b.firstChild, imgs[i]); b.onclick = () => { who = i; $('thumbs').querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); draw1(); }; });
 function draw1() {
-  const x = imgs[who], ratio = +$('cR').value, m = own ? MAE.randomMask(ratio, 100 * who + seed) : masks[who], vis = m.filter((v) => !v).length, nf = MAE.neighbourFill(x, m), sn = MAE.score(x, nf, m);
-  document.querySelectorAll('.own').forEach((e) => { e.hidden = !own; });
-  $('vR').textContent = fmt(ratio * 100, 0) + '%';
-  paint($('vO'), x); paint($('vM'), MAE.hide(x, m)); paint($('vN'), nf); paint($('vF'), MAE.trueMeanFill(x, m)); paint($('vP'), recon[who]);
+  const x = imgs[who], own = mode === 'own', ratio = +$('cR').value, step = +$('mR').value, set = mode === 'ratio' ? sets[step / 10 - 1][who] : { mask: masks[who], img: recon[who] }, m = own ? MAE.randomMask(ratio, 100 * who + seed) : set.mask, vis = m.filter((v) => !v).length, nf = MAE.neighbourFill(x, m), sn = MAE.score(x, nf, m);
+  document.querySelectorAll('.own').forEach((e) => { e.hidden = !own; }); document.querySelectorAll('.ratio').forEach((e) => { e.hidden = mode !== 'ratio'; }); $('cap1').hidden = own;
+  $('vR').textContent = fmt(ratio * 100, 0) + '%'; $('wM').textContent = step + '%';
+  paint($('vO'), x); paint($('vM'), MAE.hide(x, m)); paint($('vN'), nf); paint($('vF'), MAE.trueMeanFill(x, m)); paint($('vP'), set.img);
   $('vP').hidden = own; $('nP').hidden = !own;
   $('tM').textContent = `${vis} of 64 patches`; $('tN').textContent = `detail match ${sn.corr.toFixed(2)}`;
-  const sm = own ? null : MAE.score(x, recon[who], m); $('tP').textContent = own ? '' : `detail match ${sm.corr.toFixed(2)}`;
+  const sm = own ? null : MAE.score(x, set.img, m); $('tP').textContent = own ? '' : `detail match ${sm.corr.toFixed(2)}`;
   $('note1').innerHTML = own
     ? `With <b>${64 - vis}</b> of 64 patches hidden, averaging nearby pixels matches the hidden detail with a correlation of <b>${sn.corr.toFixed(2)}</b>. Images are smooth, so this easy trick works well until few patches are left. Hiding a lot is what makes the task worth learning from.`
-    : `<b>Read the model's picture with care.</b> The model predicts each patch with its brightness and contrast removed. To draw it, those two numbers are copied from the real patch. The last panel shows what the borrowed brightness gives on its own: part of the rough layout. The model's own work is the detail and colour inside each patch, where it scores <b>${sm.corr.toFixed(2)}</b> against <b>${sn.corr.toFixed(2)}</b> for averaging nearby pixels.`;
+    : `<b>Read the model's picture with care.</b> The model predicts each patch with its brightness and contrast removed. To draw it, those two numbers are copied from the real patch. The last panel shows what the borrowed brightness gives on its own: part of the rough layout. The model's own work is the detail and colour inside each patch. On the ${64 - vis} hidden patches here it scores <b>${sm.corr.toFixed(2)}</b> against <b>${sn.corr.toFixed(2)}</b> for averaging nearby pixels${sm.corr > sn.corr ? '' : ', so here the simple average does at least as well'}.`;
 }
-seg('cMode', (v) => { own = v === 'own'; draw1(); }); $('cR').addEventListener('input', draw1); $('shuffle').onclick = () => { seed++; draw1(); };
+seg('cMode', (v) => { mode = v; draw1(); }); $('mR').addEventListener('input', draw1); $('cR').addEventListener('input', draw1); $('shuffle').onclick = () => { seed++; draw1(); };
 
 /* ---------- 2. how good ---------- */
 function initGood() {
   const s = imgs.map((x, i) => ({ m: MAE.score(x, recon[i], masks[i]), n: MAE.score(x, MAE.neighbourFill(x, masks[i]), masks[i]) })), avg = (f) => s.reduce((t, r) => t + f(r), 0) / 8;
   barChart($('corrChart'), s.map((r, i) => ({ label: `${i + 1}. ${NAMES[i]}`, bars: [{ name: 'model', v: r.m.corr, color: 'var(--c-b)' }, { name: 'nearby pixels', v: r.n.corr, color: 'var(--c-a)' }] })), { w: 860, h: 250, max: 1, yTitle: 'detail match', fmtV: (v) => v.toFixed(2) });
-  $('corrNote').innerHTML = `The model wins on all 8 images, <b>${avg((r) => r.m.corr).toFixed(2)}</b> against <b>${avg((r) => r.n.corr).toFixed(2)}</b> on average. It has learned something, but much of what looks impressive is what any smooth fill would give. Eight images are enough to show the idea, not to measure the model.`;
+  $('corrNote').innerHTML = `With 75% hidden, as in training, the model wins on all 8 images, <b>${avg((r) => r.m.corr).toFixed(2)}</b> against <b>${avg((r) => r.n.corr).toFixed(2)}</b> on average. It has learned something, but much of what looks impressive is what any smooth fill would give. Eight images are enough to show the idea, not to measure the model.`;
+  const by = sets.map((s) => s.map((r, i) => ({ m: MAE.score(imgs[i], r.img, r.mask).corr, n: MAE.score(imgs[i], MAE.neighbourFill(imgs[i], r.mask), r.mask).corr }))), mean = (k, f) => by[k].reduce((t, r) => t + r[f], 0) / 8, gap = (k) => (mean(k, 'm') - mean(k, 'n')).toFixed(2), wins = (k) => by[k].filter((r) => r.m > r.n).length;
+  lineChart($('ratioChart'), [{ name: 'model', color: 'var(--c-b)', pts: by.map((_, k) => [10 * (k + 1), mean(k, 'm')]) }, { name: 'nearby pixels', color: 'var(--c-a)', pts: by.map((_, k) => [10 * (k + 1), mean(k, 'n')]) }], { h: 300, xr: [10, 90], yr: [0, 1], xticks: [10, 20, 30, 40, 50, 60, 70, 80, 90], xTitle: '% of patches hidden', yTitle: 'detail match', xfmt: (v) => v + '%', yfmt: (v) => fmt(v, 2) });
+  $('ratioNote').innerHTML = `Trained only at 75%, the model still copes when less is hidden, and does better, because it has more to go on. So does averaging: with 10% hidden the model leads by just <b>${gap(0)}</b>. The lead grows to <b>${gap(7)}</b> at 80%, then drops to <b>${gap(8)}</b> at 90%, where only 6 patches are left and the model wins on ${wins(8)} of 8 images. This is one set of masks on 8 images, so trust the shape more than the exact numbers. It also does not show what training at another share would do.`;
   const P = D.pretrain, end = P.val[P.val.length - 1], flat = 47 / 48;
   lineChart($('lossChart'), [{ name: 'training', color: 'var(--c-c)', nodots: true, pts: P.train_loss }, { name: 'validation', color: 'var(--c-b)', pts: P.val.map((v) => [v[0], v[2]]) }], { h: 300, xr: [0, 200], yr: [0.2, 1.05], xticks: [0, 50, 100, 150, 200], xTitle: 'epoch', yTitle: 'loss', yfmt: (v) => fmt(v, 2),
     overlay: ({ sy, m, w }) => `<line x1="${m.l}" x2="${w - m.r}" y1="${sy(flat)}" y2="${sy(flat)}" stroke="var(--ink)" stroke-dasharray="4 4" opacity=".6"/><text x="${w - m.r - 6}" y="${sy(flat) + 15}" text-anchor="end" class="lbl-halo">always answer with a flat patch</text>` });
-  $('lossNote').innerHTML = `Validation loss ended at <b>${end[2].toFixed(3)}</b>, against ${flat.toFixed(2)} for flat patches. On the 8 images above it works out at <b>${avg((r) => r.m.loss).toFixed(2)}</b>, so they are fairly typical. Most of the drop came in the first 25 epochs. The training curve sits lower, but it is scored on cropped and flipped images, so the two are not a clean comparison.`;
+  $('lossNote').innerHTML = `Validation loss ended at <b>${end[2].toFixed(3)}</b>, against ${flat.toFixed(2)} for flat patches. On the 8 images above, with 75% hidden, it works out at <b>${avg((r) => r.m.loss).toFixed(2)}</b>, so they are fairly typical. Most of the drop came in the first 25 epochs. The training curve sits lower, but it is scored on cropped and flipped images, so the two are not a clean comparison.`;
 }
 
 /* ---------- 3. cost ---------- */
@@ -244,7 +255,7 @@ function drawCost() {
   $('wR').textContent = fmt(r * 100, 0) + '%';
   $('kK').innerHTML = kpi('b', `${c.visible} of ${np}`, 'patches the encoder reads') + kpi('b', pct(c.encoder / c.encoderFull), 'encoder work, against no hiding') + kpi('a', G(c.decoder), 'billion, decoder (never changes)') + kpi('', fmt((c.encoderFull + c.decoder) / (c.encoder + c.decoder), 1) + 'x', 'less work in total');
   lineChart($('costChart'), [{ name: 'encoder', color: 'var(--c-b)', nodots: true, pts: xs.map((x) => [x * 100, MAE.cost(x, np).encoder / 1e9]) }, { name: 'decoder', color: 'var(--c-a)', nodots: true, pts: xs.map((x) => [x * 100, c.decoder / 1e9]) }], { h: 290, xr: [0, 95], xticks: [0, 25, 50, 75, 95], xTitle: '% of patches hidden', yTitle: 'billion multiply-adds per image', xfmt: (v) => fmt(v, 0) + '%', yfmt: (v) => fmt(v, 1), extra: ({ sx, m, h }) => `<line x1="${sx(r * 100)}" x2="${sx(r * 100)}" y1="${m.t}" y2="${h - m.b}" stroke="var(--ink)" opacity=".6"/>` });
-  $('costNote').innerHTML = `Two reasons to hide a lot. The task gets harder, so copying neighbours stops working. And the encoder gets cheaper. ${c.decoder > c.encoder ? `At ${fmt(r * 100, 0)}% the small decoder does <b>more</b> work than the encoder, so hiding even more would save little.` : `At ${fmt(r * 100, 0)}% the encoder still does most of the work.`} The paper found 75% worked well on ImageNet. This repo used 75% and did not test other values.`;
+  $('costNote').innerHTML = `Two reasons to hide a lot. The task gets harder, so copying neighbours stops working. And the encoder gets cheaper. ${c.decoder > c.encoder ? `At ${fmt(r * 100, 0)}% the small decoder does <b>more</b> work than the encoder, so hiding even more would save little.` : `At ${fmt(r * 100, 0)}% the encoder still does most of the work.`} The paper found 75% worked well on ImageNet. This repo trained at 75% only. The second tab shows that one model at other shares, which is not the same as training there.`;
 }
 function initCost() { $('kR').addEventListener('input', drawCost); seg('kP', (v) => { np = +v; drawCost(); }); drawCost(); }
 
