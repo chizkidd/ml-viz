@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
-"""Write the learning paths and the "Where this came from" box into every page, from scripts/site.json.
+"""Write the learning paths, the "Where this came from" box and the share picture tags into every page, from scripts/site.json.
 
 python3 scripts/site.py          -> update the pages (run a page's build.py afterwards; scripts/check.sh does both)
 python3 scripts/site.py --check  -> change nothing, fail if a page is out of date
 
 In site.json, {repo@commit:path} links to an exact commit, and {script:..}, {tests:..}, {sim:..} link to this page's own files.
 """
+import hashlib
 import html
 import json
 import pathlib
@@ -14,7 +15,6 @@ import sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 SITE = json.loads((ROOT / "scripts/site.json").read_text(encoding="utf-8"))
-START, END = "<!--site:start-->", "<!--site:end-->"
 PAGES, PATHS = SITE["pages"], SITE["paths"]
 link = lambda url, text: f'<a href="{url}" target="_blank" rel="noopener">{text}</a>'
 
@@ -45,7 +45,7 @@ def page_block(page):
     if i:
         nav.append(f'<a href="../{ids[i - 1]}/">&larr; {title(ids[i - 1])}</a>')
     nav.append(f'<a href="../{ids[i + 1]}/">Next: {title(ids[i + 1])} &rarr;</a>' if i + 1 < len(ids) else '<a href="../#paths">More paths</a>')
-    rows = "\n".join(f"      <dt>{k}</dt><dd>{rich(v, page)}</dd>" for k, v in PAGES[page].items() if k != "title")
+    rows = "\n".join(f"      <dt>{k}</dt><dd>{rich(v, page)}</dd>" for k, v in PAGES[page].items() if k not in ("title", "preview"))
     return f'''  <nav class="next" aria-label="Learning path">{" ".join(nav)}</nav>
   <section class="src" aria-labelledby="srcH">
     <h2 id="srcH">Where this came from</h2>
@@ -65,6 +65,27 @@ def home_block():
     return f'  <h2 class="all" id="paths">Where to start</h2>\n  <div class="card paths">\n{rows}\n  </div>'
 
 
+def share_block(name, title):
+    f = ROOT / "shared/previews" / f"{name}.png"
+    assert f.is_file(), f"no preview for {name}: run python3 scripts/previews.py {name}"
+    data = f.read_bytes()
+    assert data[:8] == b"\x89PNG\r\n\x1a\n" and data[16:24] == (1200).to_bytes(4, "big") + (630).to_bytes(4, "big"), f"{f.name}: must be a 1200 by 630 PNG"
+    # the version changes with the picture, so sites that keep a copy fetch the new one
+    url = f"https://chizkidd.github.io/ml-viz/shared/previews/{name}.png?v={hashlib.sha256(data).hexdigest()[:8]}"
+    alt = html.escape(f"{title}: {(SITE['home'] if name == 'home' else PAGES[name])['preview'][0 if name == 'home' else 2]}")
+    return f'''<meta property="og:image" content="{url}">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="{alt}">
+<meta name="twitter:card" content="summary_large_image">'''
+
+
+def fill(text, mark, block, f):
+    a, b = f"<!--{mark}:start-->", f"<!--{mark}:end-->"
+    assert text.count(a) == text.count(b) == 1, f"{f}: needs one {a} and one {b}"
+    return text[: text.index(a) + len(a)] + "\n" + block + "\n" + text[text.index(b) :]
+
+
 def source(page):
     for f in ("template.html", "src/template.html", "index.html"):
         if (ROOT / page / f).is_file():
@@ -79,10 +100,11 @@ def main(check):
     assert sorted(steps) == sorted(PAGES), "every page must be on exactly one path"
     assert all(home.count(f'class="card vcard" href="{p}/"') == 1 for p in PAGES), "every page needs one card on the home page"
     stale = []
-    for f, block in [(ROOT / "index.html", home_block()), *((source(p), page_block(p)) for p in PAGES)]:
+    jobs = [(ROOT / "index.html", home_block(), share_block("home", "ml-viz"))]
+    jobs += [(source(p), page_block(p), share_block(p, PAGES[p]["title"])) for p in PAGES]
+    for f, block, share in jobs:
         old = f.read_text(encoding="utf-8")
-        assert old.count(START) == old.count(END) == 1, f"{f}: needs one {START} and one {END}"
-        new = old[: old.index(START) + len(START)] + "\n" + block + "\n" + old[old.index(END) :]
+        new = fill(fill(old, "site", block, f), "share", share, f)
         if new != old:
             stale.append(str(f.relative_to(ROOT)))
             if not check:

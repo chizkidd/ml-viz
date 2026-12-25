@@ -12,7 +12,7 @@ Interactive explainers for ML, RL, optimization, architectures, speech, and LLM 
 | `masked-autoencoder/` | Real ViT-B reconstructions of CIFAR-10 images against a no-learning baseline, what the pictures borrow from the answer, encoder/decoder cost by masking ratio, and accuracy against GPU hours from [masked-autoencoder](https://github.com/chizkidd/masked-autoencoder). | ready |
 | `moe-routing/` | Sparse top-k routing &amp; capacity overflow (dropped tokens), router collapse vs Switch aux loss vs DeepSeek-V3 aux-loss-free bias, and active vs total serving memory roofline. | ready |
 | `muon-optimizers/` | Step-by-step quintic Newton-Schulz orthogonalization with exact singular values, SGD/Momentum/AdamW/Muon comparison on ill-conditioned matrices, and MuonClip per-head QK-logit clipping. | ready |
-| `igbo-tone-loss/` | Tone and dot-below mark probe on 21 single-speaker clips with inline audio, acoustic/export-chain audit metadata, language-based `analysis_group`s + Historical toggle, 8-class base-letter-aware alignment (`0/32` headline + alignment ambiguity), Levenshtein CER/WER profiles, and exact DP resample distributions + LOO ranges. Data from [omniASR-igbo-blindspots](https://huggingface.co/datasets/Chiz/omniASR-igbo-blindspots) / [igbo-asr-tonal-evaluation](https://github.com/chizkidd/igbo-asr-tonal-evaluation). | ready |
+| `igbo-tone-loss/` | Tone and dot-below mark probe on 21 single-speaker clips with inline audio, acoustic/export-chain audit metadata, language-based `analysis_group`s + Historical toggle, 8-class base-letter-aware alignment (`0/32` headline + alignment ambiguity), Levenshtein CER/WER profiles, exact DP resample distributions + LOO ranges, and a tab to score your own text in any language with marks. Data from [omniASR-igbo-blindspots](https://huggingface.co/datasets/Chiz/omniASR-igbo-blindspots) / [igbo-asr-tonal-evaluation](https://github.com/chizkidd/igbo-asr-tonal-evaluation). | ready |
 | `tone-marks-in-text/` | How one marked Igbo letter can be stored several ways, words a plain search misses in FLORES-200, a perfect transcript that scores badly, token counts and lost marks for eight public tokenizers, and what removing marks merges. | ready |
 | `td-lambda/` | TD(lambda) on the 19-state random walk (step through eligibility traces, sweep lambda and alpha), the w/2w example, and Baird's counterexample with toggles for function approximation, bootstrapping, off-policy data and TDC. Simulated live with fixed seeds. | ready |
 | `policy-gradients/` | Sutton &amp; Barto Ch. 13 sequel to `td-lambda`: Short Corridor with Switched Actions (exact analytical value curve vs &epsilon;-greedy), REINFORCE vs learned baseline variance reduction, and online Actor-Critic vs Monte Carlo. | ready |
@@ -53,7 +53,15 @@ This opens every page in a real browser (light, dark and phone width), presses e
 Every builder also supports `--inline` (`python3 <folder>/build.py --inline`) to write a single standalone `index.inline.html` with `shared/theme.css` and `shared/ui.js` inlined.
 
 ## Learning paths and sources
-`scripts/site.json` holds the learning paths and the "Where this came from" text for every page. `python3 scripts/site.py` writes both into the pages, and `scripts/check.sh` runs it first. When a page's data changes, update its commit there.
+`scripts/site.json` holds the learning paths and the "Where this came from" text for every page. `python3 scripts/site.py` writes both into the pages, along with the tags for the picture shown when a link is shared, and `scripts/check.sh` runs it first. When a page's data changes, update its commit there.
+
+```bash
+python3 -m pip install pillow                  # once, plus Playwright as above
+python3 scripts/previews.py qlora              # redraw one picture (all when no page is named)
+python3 scripts/site.py                        # link it, then rebuild with scripts/check.sh
+```
+
+The pictures are in `shared/previews/`. Redraw one when the chart it shows changes; nothing checks this for you.
 
 ## Adding a visualization
-Create a folder, link `../shared/theme.css` and `../shared/ui.js`, reuse the tokens (`--c-a`, `--c-b`, badges, tabs, cards), add a card to the root `index.html`, add the page to `scripts/site.json` (with the `site:start` and `site:end` comments before its footer), and wire its build/test into `scripts/check.sh` (the browser check finds new pages by itself).
+Create a folder, link `../shared/theme.css` and `../shared/ui.js`, reuse the tokens (`--c-a`, `--c-b`, badges, tabs, cards), add a card to the root `index.html`, add the page to `scripts/site.json` (copy the `site:` and `share:` comment pairs from another page), draw its picture with `scripts/previews.py`, and wire its build/test into `scripts/check.sh` (the browser check finds new pages by itself).
