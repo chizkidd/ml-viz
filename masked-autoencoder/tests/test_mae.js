@@ -31,6 +31,22 @@ near(avg(S.map((s) => s.model.loss)), D.pretrain.val.at(-1)[2], 0.05, 'these 8 i
 S.forEach((s) => assert(s.model.corr > s.near.corr, 'model beats neighbour average on every image'));
 near(avg(S.map((s) => s.model.corr)), 0.733, 0.005, 'model corr'); near(avg(S.map((s) => s.near.corr)), 0.601, 0.005, 'neighbour corr');
 
+// 10% to 90%: right share hidden, nested, visible pixels untouched, and the claims made about them
+const R = M.ratioSets(imgs, D.ratios.level, D.ratios.fill), by = R.map((set, k) => set.map(({ mask, img }, i) => {
+  assert.strictEqual(mask.filter((v) => !v).length, Math.floor(64 * (9 - k) / 10));
+  if (k) R[k - 1][i].mask.forEach((v, p) => assert(mask[p] >= v, 'nested'));
+  for (let p = 0; p < 64; p++) if (!mask[p]) for (let d = 0; d < 48; d++) assert.strictEqual(img[M.at(p, d)], imgs[i][M.at(p, d)]);
+  return { m: M.score(imgs[i], img, mask), n: M.score(imgs[i], M.neighbourFill(imgs[i], mask), mask).corr };
+}));
+assert.throws(() => M.ratioSets(imgs, D.ratios.level, D.ratios.fill.slice(4)));
+const mc = by.map((s) => avg(s.map((r) => r.m.corr))), nc = by.map((s) => avg(s.map((r) => r.n))), lead = mc.map((v, k) => v - nc[k]), wins = by.map((s) => s.filter((r) => r.m.corr > r.n).length);
+near(mc[0], 0.885, 0.002, '10%'); near(mc[8], 0.591, 0.002, '90%');
+for (let k = 1; k < 9; k++) assert(mc[k] < mc[k - 1] && nc[k] < nc[k - 1], 'both fall as more is hidden');
+assert(Math.max(...lead) === lead[7] && lead[8] < lead[7] / 2 + 0.005 && Math.min(...lead) === lead[8], 'lead peaks at 80%, smallest at 90%');
+assert.deepStrictEqual(wins, [8, 8, 8, 8, 8, 8, 8, 8, 7]);
+// the 75% picture comes from a different run of the script and a different mask: its loss should sit between 70% and 80%
+{ const l = by.map((s) => avg(s.map((r) => r.m.loss))), t = avg(S.map((s) => s.model.loss)); assert(l[6] < t && t < l[7], 'same model, by its loss'); }
+
 // cost: 75% masking leaves 17 of 65 encoder tokens (with the class token)
 const c = M.cost(0.75); assert.strictEqual(c.visible, 16); assert(c.encoder / c.encoderFull > 0.25 && c.encoder / c.encoderFull < 0.27); assert(c.decoder > c.encoder, 'at 64 patches the small decoder costs more than the encoder');
 
@@ -41,5 +57,6 @@ assert(D.pretrain.hours + D.finetune.hours < D.scratch.hours);
 const g = M.gapRange(0.935, 0.9279, 10000); assert(g.lo > 0 && g.lo < 0.001 && g.hi > 0.013);
 
 const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+assert(/The reconstructions reuse each hidden patch's true mean and variance/.test(html) && /trained at 75% masking only/.test(html) && /image-rendering: pixelated/.test(html), 'caption and upscaling');
 assert(!html.includes('/*__DATA__*/') && !html.includes('/*__SIM__*/'), 'unreplaced build placeholders');
 console.log('masked-autoencoder: all tests passed');

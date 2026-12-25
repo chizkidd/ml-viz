@@ -16,6 +16,18 @@
   /* index in the image of value d of patch p */
   const at = (p, d) => { const y = Math.floor(p / G) * P + Math.floor(d / 12), x = (p % G) * P + Math.floor((d % 12) / 3); return (y * S + x) * 3 + d % 3; };
 
+  /* model output at 10%, 20%, ... 90% hidden. levels[i][p] is the first step at which patch p of image i is hidden (0 = never);
+     b64 holds the 48 values of every hidden patch, step by step, image by image, in patch order. Result: out[step - 1][i] = { mask, img } */
+  function ratioSets(imgs, levels, b64) {
+    const bin = typeof atob === 'function' ? atob(b64) : Buffer.from(b64, 'base64').toString('latin1'); let q = 0;
+    const out = Array.from({ length: 9 }, (_, k) => imgs.map((x, i) => {
+      const mask = [...levels[i]].map((v) => (+v > 0 && +v <= k + 1 ? 1 : 0));
+      return { mask, img: build(x, mask, () => bin.charCodeAt(q++)) };
+    }));
+    if (q !== bin.length) throw new Error('ratio data does not match its masks');
+    return out;
+  }
+
   /* shuffle, keep the first (1 - ratio) share: 1 = hidden */
   function randomMask(ratio, seed) {
     const r = rng(seed), noise = Array.from({ length: L }, () => r()), keep = Math.max(1, Math.floor(L * (1 - ratio) + 1e-9)), m = new Array(L).fill(1);
@@ -76,6 +88,6 @@
   /* 95% range for the gap between two accuracies on n test images each, from test-image sampling alone */
   function gapRange(a, b, n) { const se = Math.sqrt(a * (1 - a) / n + b * (1 - b) / n); return { gap: a - b, lo: a - b - 1.96 * se, hi: a - b + 1.96 * se }; }
 
-  const api = { S, P, G, L, D, rng, decode, at, randomMask, patchStats, hide, trueMeanFill, neighbourFill, score, cost, gapRange };
+  const api = { S, P, G, L, D, rng, decode, at, ratioSets, randomMask, patchStats, hide, trueMeanFill, neighbourFill, score, cost, gapRange };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.MAE = api;
 })(typeof window !== 'undefined' ? window : globalThis);
