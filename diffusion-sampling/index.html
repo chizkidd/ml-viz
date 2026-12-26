@@ -31,6 +31,7 @@
   .samples img { width: 100%; height: auto; display: block; border-radius: 8px; image-rendering: pixelated; }
 </style>
 <script src="../shared/ui.js"></script>
+<script src="../shared/charts.js"></script>
 </head>
 <body>
 <div class="wrap">
@@ -67,7 +68,7 @@
         <div><h3 style="color:var(--c-a)">DDPM, 1,000 steps</h3><canvas class="cloud" id="cvA" role="img" aria-label="DDPM particles moving from noise to data"></canvas></div>
         <div><h3 style="color:var(--c-b)" id="hB"></h3><canvas class="cloud" id="cvB" role="img" aria-label="DDIM particles moving from noise to data"></canvas></div>
       </div>
-      <div class="scrub"><span class="small">noise</span><input type="range" id="scrub" min="0" max="1000" value="0" aria-label="Position from noise to data"><span class="small">data</span><span class="tt" id="tt"></span></div>
+      <div class="scrub"><span class="small">noise</span><input type="range" data-nolink id="scrub" min="0" max="1000" value="0" aria-label="Position from noise to data"><span class="small">data</span><span class="tt" id="tt"></span></div>
       <div class="legend"><span><i style="background:var(--muted);opacity:.45"></i>true data</span><span><i style="background:var(--c-a)"></i>DDPM particles</span><span><i style="background:var(--c-b)"></i>DDIM particles</span><span>lines: paths of 5 particles</span></div>
       <div class="grid kpis" id="kpis" style="margin-top:12px"></div>
       <div class="callout" id="note1" style="margin-top:12px"></div>
@@ -157,7 +158,7 @@
         <div><h3 style="color:var(--c-a)" id="sA"></h3><canvas class="cloud" id="cvS" role="img" aria-label="Particles moving from noise to data with fresh randomness at each step"></canvas></div>
         <div><h3 style="color:var(--c-b)" id="sB"></h3><canvas class="cloud" id="cvO" role="img" aria-label="Particles moving from noise to data with no added randomness"></canvas></div>
       </div>
-      <div class="scrub"><span class="small">noise</span><input type="range" id="sPos" min="0" max="1000" value="1000" aria-label="Position from noise to data"><span class="small">data</span><span class="tt" id="sT"></span></div>
+      <div class="scrub"><span class="small">noise</span><input type="range" data-nolink id="sPos" min="0" max="1000" value="1000" aria-label="Position from noise to data"><span class="small">data</span><span class="tt" id="sT"></span></div>
       <div class="legend"><span><i style="background:var(--muted);opacity:.45"></i>true data</span><span><i style="background:var(--c-a)"></i>random (SDE)</span><span><i style="background:var(--c-b)"></i>no randomness (ODE)</span><span>lines: paths of 5 particles</span></div>
       <div class="grid kpis" id="sK" style="margin-top:12px"></div>
       <div class="callout" id="sNote" style="margin-top:12px"></div>
@@ -425,70 +426,11 @@ const D = {"source":"chizkidd/ddpm-ddim and chizkidd/score-sde results/*.csv","e
 (function () {
 'use strict';
 const $ = (id) => document.getElementById(id);
-const fmt = (x, d = 1) => (x == null ? 'n/a' : Number(x).toLocaleString('en-US', { maximumFractionDigits: d, minimumFractionDigits: 0 }));
-const kpi = (cls, v, l) => `<div class="kpi ${cls || ''}"><div class="v">${v}</div><div class="l">${l}</div></div>`;
+const { fmt, kpi, seg, barChart, lineChart } = window.mlCharts;
+const lines = (svg, series, o) => lineChart(svg, series, { top: 16, ...o }), bars = (svg, groups, o) => barChart(svg, groups, { top: 14, ...o });
 if (window.mlViz) window.mlViz.initTheme('themeBtn');
 const still = window.mlViz ? window.mlViz.reducedMotion() : false;
 const S = DIFF.makeSchedule(), N = 600, R = 1.75;
-/* ---------- tiny chart helpers ---------- */
-function niceTicks(lo, hi, n = 5) {
-  const span = hi - lo, raw = span / n, mag = Math.pow(10, Math.floor(Math.log10(raw)));
-  const step = [1, 2, 2.5, 5, 10].map((m) => m * mag).find((s) => span / s <= n + 1) || mag * 10;
-  const out = []; for (let v = Math.ceil(lo / step) * step; v <= hi + 1e-9; v += step) out.push(+v.toFixed(10)); return out;
-}
-function logTicks(lo, hi) {
-  const out = []; for (let e = Math.floor(Math.log10(lo)); e <= Math.ceil(Math.log10(hi)); e++)
-    for (const m of [1, 2, 5]) { const v = m * Math.pow(10, e); if (v >= lo * 0.999 && v <= hi * 1.001) out.push(v); }
-  return out;
-}
-function scale(lo, hi, a, b, log) {
-  if (log) { const l0 = Math.log(lo), l1 = Math.log(hi); return (v) => a + (Math.log(v) - l0) / (l1 - l0) * (b - a); }
-  return (v) => a + (v - lo) / (hi - lo) * (b - a);
-}
-function barChart(svg, groups, { w = 520, h = 230, fmtV = (v) => fmt(v, 0), yTitle = '', max } = {}) {
-  const m = { l: 44, r: 10, t: 14, b: 34 }, vals = groups.flatMap((g) => g.bars.map((b) => b.v || 0));
-  const top = max || Math.max(...vals) * 1.12, y = scale(0, top, h - m.b, m.t, false), ticks = niceTicks(0, top, 4);
-  const gw = (w - m.l - m.r) / groups.length, nb = groups[0].bars.length, bw = Math.min(34, (gw - 12) / nb);
-  let body = '';
-  ticks.forEach((t) => { body += `<line class="grid-l" x1="${m.l}" x2="${w - m.r}" y1="${y(t)}" y2="${y(t)}"/><text x="${m.l - 6}" y="${y(t) + 4}" text-anchor="end">${fmt(t, t < 10 ? 1 : 0)}</text>`; });
-  groups.forEach((g, i) => {
-    const cx = m.l + gw * (i + .5), x0 = cx - bw * nb / 2;
-    g.bars.forEach((b, j) => {
-      const bx = x0 + j * bw, bh = Math.max(0, y(0) - y(b.v || 0));
-      body += `<rect x="${bx + 1}" y="${y(b.v || 0)}" width="${bw - 2}" height="${bh}" rx="3" fill="${b.color}"><title>${g.label} ${b.name || ''}: ${fmtV(b.v)}</title></rect>`;
-      if (b.v != null) body += `<text x="${bx + bw / 2}" y="${Math.max(m.t + 2, y(b.v) - 4)}" text-anchor="middle" class="lbl-strong lbl-halo" style="font-size:10px">${fmtV(b.v)}</text>`;
-    });
-    body += `<text x="${cx}" y="${h - 14}" text-anchor="middle">${g.label}</text>`;
-  });
-  if (yTitle) body += `<text x="4" y="10">${yTitle}</text>`;
-  svg.innerHTML = body; svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
-}
-function lineChart(svg, series, { w = 900, h = 340, xlog = false, ylog = false, xticks, yfmt = (v) => fmt(v, 0), xfmt = (v) => fmt(v, 0), xTitle = '', yTitle = '', extra = '', overlay = '', xr, yr, endLabels = true } = {}) {
-  const m = { l: 56, r: 118, t: 16, b: 40 }, all = series.flatMap((s) => s.pts);
-  const xs = all.map((p) => p[0]), ys = all.map((p) => p[1]).filter((v) => v > 0 || !ylog);
-  const x0 = xr ? xr[0] : Math.min(...xs), x1 = xr ? xr[1] : Math.max(...xs);
-  const y0 = yr ? yr[0] : (ylog ? Math.min(...ys) / 1.5 : 0), y1 = yr ? yr[1] : Math.max(...ys) * (ylog ? 1.6 : 1.1);
-  const sx = scale(x0, x1, m.l, w - m.r, xlog), sy = scale(y0, y1, h - m.b, m.t, ylog);
-  let b = '';
-  (ylog ? logTicks(y0, y1) : niceTicks(y0, y1, 5)).forEach((t) => { b += `<line class="grid-l" x1="${m.l}" x2="${w - m.r}" y1="${sy(t)}" y2="${sy(t)}"/><text x="${m.l - 6}" y="${sy(t) + 4}" text-anchor="end">${yfmt(t)}</text>`; });
-  (xticks || niceTicks(x0, x1, 6)).forEach((t) => { b += `<line class="axis" x1="${sx(t)}" x2="${sx(t)}" y1="${h - m.b}" y2="${h - m.b + 4}"/><text x="${sx(t)}" y="${h - m.b + 17}" text-anchor="middle">${xfmt(t)}</text>`; });
-  b += `<line class="axis" x1="${m.l}" x2="${w - m.r}" y1="${h - m.b}" y2="${h - m.b}"/>`;
-  if (xTitle) b += `<text x="${(m.l + w - m.r) / 2}" y="${h - 4}" text-anchor="middle">${xTitle}</text>`;
-  if (yTitle) b += `<text x="4" y="11">${yTitle}</text>`;
-  b += extra ? extra({ sx, sy, m, w, h }) : '';
-  series.forEach((s) => {
-    const d = s.pts.map((p, i) => `${i ? 'L' : 'M'}${sx(p[0]).toFixed(1)},${sy(p[1]).toFixed(1)}`).join(' ');
-    b += `<path d="${d}" fill="none" stroke="${s.color}" stroke-width="${s.width || 2.4}" ${s.dash ? `stroke-dasharray="${s.dash}"` : ''} stroke-linejoin="round" stroke-linecap="round"/>`;
-    if (!s.nodots) s.pts.forEach((p) => { b += `<circle cx="${sx(p[0])}" cy="${sy(p[1])}" r="3.6" fill="${s.color}"><title>${s.name}: x=${xfmt(p[0])}, y=${yfmt(p[1])}</title></circle>`; });
-  });
-  b += overlay ? overlay({ sx, sy, m, w, h }) : '';
-  const ends = series.filter((s) => endLabels && s.name && s.pts.length).map((s) => { const l = s.pts[s.pts.length - 1]; return { s, x: sx(l[0]) + 8, y: sy(l[1]) + 4 }; }).sort((a, c) => a.y - c.y);
-  for (let i = 1; i < ends.length; i++) if (ends[i].y - ends[i - 1].y < 14) ends[i].y = ends[i - 1].y + 14;
-  ends.forEach((e) => { b += `<text x="${e.x}" y="${e.y}" class="lbl-halo" style="fill:${e.s.color};font-weight:600">${e.s.name}</text>`; });
-  svg.innerHTML = b; svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
-}
-const seg = (id, fn) => $(id).querySelectorAll('button').forEach((b) => b.onclick = () => { $(id).querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); fn(b.dataset.v); });
-
 /* ---------- canvas ---------- */
 function cloud(cv, layers, paths) {
   const w = cv.clientWidth; if (!w) return;
@@ -537,16 +479,17 @@ function drawErr() {
   const eps = DIFF.predictor(data), ks = [5, 10, 20, 50, 100, 200], seeds = [1, 2, 3], xs = seeds.map((s) => DIFF.normals(2 * N, DIFF.rng(s)));
   const mean = (f) => seeds.reduce((t, s, i) => t + f(xs[i], s), 0) / seeds.length;
   const line = (label, color, o, dash) => ({ name: label, color, dash, pts: ks.map((k) => [k, mean((x, s) => DIFF.slicedW2(DIFF.ddimSample(eps, S, x, { steps: k, r: DIFF.rng(s + 70), ...o }).x, truth))]) });
-  const lines = [line('DDIM, uniform', 'var(--c-b)', {}), line('DDIM, quadratic', 'var(--c-c)', { discr: 'quad' }), line('DDIM, \u03b7 = 1', 'var(--c-d)', { eta: 1 }, '5 3')];
+  const all = [line('DDIM, uniform', 'var(--c-b)', {}), line('DDIM, quadratic', 'var(--c-c)', { discr: 'quad' }), line('DDIM, \u03b7 = 1', 'var(--c-d)', { eta: 1 }, '5 3')];
   const dd = mean((x, s) => DIFF.slicedW2(DIFF.ddpmSample(eps, S, x, { r: DIFF.rng(s + 50) }).x, truth)), fl = seeds.reduce((t, s) => t + DIFF.slicedW2(DIFF.sampleData(data, N, DIFF.rng(910 + s)), truth), 0) / 3;
-  lineChart($('errChart'), [...lines, { name: 'DDPM, 1,000', color: 'var(--c-a)', pts: [[1000, dd]] }], { xlog: true, xr: [5, 1000], xticks: [5, 10, 20, 50, 100, 200, 1000], xTitle: 'predictor calls per sample', yTitle: 'distance to true data', yfmt: (v) => fmt(v, 2), h: 300, endLabels: false,
+  lines($('errChart'), [...all, { name: 'DDPM, 1,000', color: 'var(--c-a)', pts: [[1000, dd]] }], { xlog: true, xr: [5, 1000], xticks: [5, 10, 20, 50, 100, 200, 1000], xTitle: 'predictor calls per sample', yTitle: 'distance to true data', yfmt: (v) => fmt(v, 2), h: 300, endLabels: false,
     overlay: ({ sx, sy, m, w }) => `<line x1="${m.l}" x2="${w - m.r}" y1="${sy(fl)}" y2="${sy(fl)}" stroke="var(--ink)" stroke-dasharray="4 4" opacity=".6"/><text x="${m.l + 6}" y="${sy(fl) - 6}" class="lbl-halo">true data against itself</text>` });
-  const at10 = lines.map((l) => l.pts[1][1]);
+  const at10 = all.map((l) => l.pts[1][1]);
   $('errNote').innerHTML = `At 10 steps, moving from uniform to quadratic spacing cuts the distance from <b>${fmt(at10[0], 3)}</b> to <b>${fmt(at10[1], 3)}</b> with no extra work. Past about 100 steps there is little left to gain here. A real network also makes prediction errors, which this toy leaves out. Tab 4 shows the real model.`;
 }
 seg('cData', (v) => { name = v; run(true); }); seg('cSteps', (v) => { steps = +v; run(true); }); seg('cDiscr', (v) => { discr = v; run(true); });
 $('cEta').addEventListener('input', () => run(false));
 $('reseed').onclick = () => { seed++; run(true); };
+if (window.mlViz) window.mlViz.keep('reseed', () => seed, (v) => { seed = v; run(true); });
 $('play').onclick = () => { if (pos >= 1) pos = 0; playing = !playing; sync(); };
 $('scrub').oninput = (e) => { pos = +e.target.value / 1000; playing = false; sync(); draw(); };
 
@@ -558,13 +501,13 @@ function drawT() {
   cloud($('cvN'), [{ x: nx0, color: '--muted', a: .3, r: 1.6 }, { x: nx0.map((v, i) => sa * v + sn * nz[i]), color: '--c-c', a: .85 }]);
   $('kT').innerHTML = kpi('b', fmt(sa, 3), 'data is multiplied by') + kpi('a', fmt(sn, 3), 'noise is multiplied by');
   const ts = Array.from({ length: 101 }, (_, i) => Math.min(999, i * 10));
-  lineChart($('schChart'), [{ name: 'data', color: 'var(--c-b)', nodots: true, pts: ts.map((q) => [q, Math.sqrt(S.abar[q])]) }, { name: 'noise', color: 'var(--c-a)', nodots: true, pts: ts.map((q) => [q, Math.sqrt(1 - S.abar[q])]) }],
+  lines($('schChart'), [{ name: 'data', color: 'var(--c-b)', nodots: true, pts: ts.map((q) => [q, Math.sqrt(S.abar[q])]) }, { name: 'noise', color: 'var(--c-a)', nodots: true, pts: ts.map((q) => [q, Math.sqrt(1 - S.abar[q])]) }],
     { w: 520, h: 250, xr: [0, 1000], yr: [0, 1.05], xticks: [0, 250, 500, 750, 1000], xTitle: 'time t', yTitle: 'multiplier', yfmt: (v) => fmt(v, 2), extra: ({ sx, m, h }) => `<line x1="${sx(t)}" x2="${sx(t)}" y1="${m.t}" y2="${h - m.b}" stroke="var(--ink)" opacity=".6"/>` });
 }
 function initSched() {
   $('cT').addEventListener('input', drawT); drawT();
   const E = [5, 20, 200], col = ['var(--c-a)', 'var(--c-d)', 'var(--c-b)'], rows = (e) => D.loss_by_t.filter((r) => r.epoch === e);
-  lineChart($('lossT'), E.map((e, i) => ({ name: `epoch ${e}`, color: col[i], pts: rows(e).map((r) => [(r.t_from + r.t_to) / 2, r.loss]) })), { ylog: true, h: 300, xr: [0, 1000], xticks: [0, 200, 400, 600, 800, 1000], xTitle: 'time t', yTitle: 'noise-prediction error', yfmt: (v) => (v < .001 ? v.toExponential(0) : fmt(v, 3)) });
+  lines($('lossT'), E.map((e, i) => ({ name: `epoch ${e}`, color: col[i], pts: rows(e).map((r) => [(r.t_from + r.t_to) / 2, r.loss]) })), { ylog: true, h: 300, xr: [0, 1000], xticks: [0, 200, 400, 600, 800, 1000], xTitle: 'time t', yTitle: 'noise-prediction error', yfmt: (v) => (v < .001 ? v.toExponential(0) : fmt(v, 3)) });
   const f = rows(5), l = rows(200), sum = (a) => a.reduce((t, r) => t + r.loss, 0);
   $('lossNote').innerHTML = `From epoch 5 to 200 the average error falls only <b>${fmt((1 - sum(l) / sum(f)) * 100, 0)}%</b>, because the low-t end dominates it (<b>${fmt(l[0].loss / sum(l) * 100, 0)}%</b> of the total) and hardly moves. At the high-t end, where sampling starts, the error fell by <b>${fmt(f[9].loss / l[9].loss, 0)}x</b>. A flat average hides that.`;
 }
@@ -581,7 +524,7 @@ function drawG() {
   cloud($('cvG'), [...gTrue.map((p, c) => ({ x: p, color: cols[c], a: .28, r: 1.8 })), { x, color: '--c-c', a: .8 }]);
   $('kG').innerHTML = kpi('c', fmt(st.std, 3), `spread of samples (true class: ${fmt(cls.s, 2)})`) + kpi('', fmt(away(gc, st), 3), 'distance from the true class centre') + kpi('', w > 0 ? '2' : '1', 'predictor passes per step');
   if (!sweep) { sweep = [0, .5, 1, 2, 3, 4, 6, 8].map((q) => { const s = DIFF.stats(guided(0, q)); return [q, s.std, away(0, s)]; }); }
-  lineChart($('gChart'), [{ name: 'spread', color: 'var(--c-c)', pts: sweep.map((r) => [r[0], r[1]]) }, { name: 'off centre', color: 'var(--warn)', pts: sweep.map((r) => [r[0], r[2]]) }], { w: 520, h: 250, xr: [0, 8], xticks: [0, 2, 4, 6, 8], xTitle: 'guidance w (class A)', yfmt: (v) => fmt(v, 2), extra: ({ sx, m, h }) => `<line x1="${sx(w)}" x2="${sx(w)}" y1="${m.t}" y2="${h - m.b}" stroke="var(--ink)" opacity=".6"/>` });
+  lines($('gChart'), [{ name: 'spread', color: 'var(--c-c)', pts: sweep.map((r) => [r[0], r[1]]) }, { name: 'off centre', color: 'var(--warn)', pts: sweep.map((r) => [r[0], r[2]]) }], { w: 520, h: 250, xr: [0, 8], xticks: [0, 2, 4, 6, 8], xTitle: 'guidance w (class A)', yfmt: (v) => fmt(v, 2), extra: ({ sx, m, h }) => `<line x1="${sx(w)}" x2="${sx(w)}" y1="${m.t}" y2="${h - m.b}" stroke="var(--ink)" opacity=".6"/>` });
   $('gNote').innerHTML = w === 0 ? 'At w = 0 this is the plain class-conditional model, and the samples cover the class.' : `At w = ${fmt(w, 2)} the samples are bunched together and pushed away from the other classes. They are easier to tell apart, but they no longer match the real class. That is the trade: clearer class identity for less variety.` + ' The repo supports guidance, but has no trained guided run yet, so there is no measured version of this tab.';
 }
 function initG() { seg('cCls', (v) => { gc = +v; drawG(); }); $('cW').addEventListener('input', drawG); drawG(); }
@@ -589,11 +532,11 @@ function initG() { seg('cCls', (v) => { gc = +v; drawG(); }); $('cW').addEventLi
 /* ---------- 4. measured ---------- */
 function initReal() {
   const lab = (r) => r.sampler.startsWith('ddim') ? `DDIM ${r.nfe}` : 'DDPM 1,000';
-  barChart($('fidChart'), D.eval.map((r) => ({ label: lab(r), bars: [{ v: r.fid, color: r.sampler.startsWith('ddim') ? 'var(--c-b)' : 'var(--c-a)' }] })), { w: 520, h: 240, yTitle: 'FID (lower is better)', fmtV: (v) => v.toFixed(1) });
+  bars($('fidChart'), D.eval.map((r) => ({ label: lab(r), bars: [{ v: r.fid, color: r.sampler.startsWith('ddim') ? 'var(--c-b)' : 'var(--c-a)' }] })), { w: 520, h: 240, yTitle: 'FID (lower is better)', fmtV: (v) => v.toFixed(1) });
   $('fidTable').innerHTML = '<tr><th>sampler</th><th>network calls</th><th>FID</th><th>Inception Score</th><th>sample + score time</th></tr>' + D.eval.map((r) => `<tr><td>${lab(r)}</td><td>${fmt(r.nfe, 0)}</td><td>${r.fid.toFixed(1)}</td><td>${r.is.toFixed(2)}</td><td>${r.seconds > 3600 ? fmt(r.seconds / 3600, 1) + ' h' : fmt(r.seconds / 60, 0) + ' min'}</td></tr>`).join('');
   const f = (n) => D.eval.find((r) => r.nfe === n), a = f(50), b = f(1000);
   $('fidNote').innerHTML = `DDPM scores best (<b>${fmt(b.fid, 1)}</b>), but took <b>${fmt(b.seconds / a.seconds, 0)}x</b> as long as DDIM with 50 steps (<b>${fmt(a.fid, 1)}</b>). In the 2D toy, where predictions are perfect, that gap closes by about 100 steps. With this network it does not, so step count alone may not explain it. The repo does not test what else does.`;
-  lineChart($('trainChart'), [{ name: 'loss', color: 'var(--c-c)', nodots: true, pts: D.train.slice(1) }], { h: 240, xr: [0, 200], xticks: [0, 50, 100, 150, 200], xTitle: 'epoch', yfmt: (v) => fmt(v, 3) });
+  lines($('trainChart'), [{ name: 'loss', color: 'var(--c-c)', nodots: true, pts: D.train.slice(1) }], { h: 240, xr: [0, 200], xticks: [0, 50, 100, 150, 200], xTitle: 'epoch', yfmt: (v) => fmt(v, 3) });
 }
 
 /* ---------- 5. SDEs ---------- */
@@ -629,7 +572,7 @@ function tickS(now) {
 }
 function drawStd() {
   const ts = Array.from({ length: 101 }, (_, i) => i / 100);
-  lineChart($('stdChart'), Object.keys(KIND).map((k) => { const e = DIFF.makeSDE(k); return { name: KIND[k][0], color: KIND[k][1], width: k === sk ? 4 : 1.8, nodots: true, pts: ts.map((t) => [t, e.std(t)]).filter((p) => p[1] >= .005) }; }),
+  lines($('stdChart'), Object.keys(KIND).map((k) => { const e = DIFF.makeSDE(k); return { name: KIND[k][0], color: KIND[k][1], width: k === sk ? 4 : 1.8, nodots: true, pts: ts.map((t) => [t, e.std(t)]).filter((p) => p[1] >= .005) }; }),
     { w: 520, h: 270, ylog: true, xr: [0, 1], yr: [.005, 60], xticks: [0, .25, .5, .75, 1], xTitle: 'time t', yTitle: 'noise size', xfmt: (v) => fmt(v, 2), yfmt: (v) => fmt(v, 3) });
 }
 function drawEff() {
@@ -640,7 +583,7 @@ function drawEff() {
   }
   const { a, b } = eff[key];
   $('effLab').textContent = `${KIND[sk][0]} noise. Distance to true data against predictor calls, averaged over three noise draws. Lower is better. Both scales are log.`;
-  lineChart($('effChart'), [{ name: 'random', color: 'var(--c-a)', pts: a }, { name: 'ODE', color: 'var(--c-b)', pts: b }], { w: 520, h: 270, xlog: true, ylog: true, xr: [10, 200], yr: [.02, 3.5], xticks: [10, 20, 50, 100, 200], xTitle: 'predictor calls per sample', yTitle: 'distance', endLabels: false, yfmt: (v) => fmt(v, 2),
+  lines($('effChart'), [{ name: 'random', color: 'var(--c-a)', pts: a }, { name: 'ODE', color: 'var(--c-b)', pts: b }], { w: 520, h: 270, xlog: true, ylog: true, xr: [10, 200], yr: [.02, 3.5], xticks: [10, 20, 50, 100, 200], xTitle: 'predictor calls per sample', yTitle: 'distance', endLabels: false, yfmt: (v) => fmt(v, 2),
     overlay: ({ sy, m, w }) => `<line x1="${m.l}" x2="${w - m.r}" y1="${sy(sfl)}" y2="${sy(sfl)}" stroke="var(--ink)" stroke-dasharray="4 4" opacity=".6"/>` });
   $('effNote').innerHTML = `With ${KIND[sk][0]} noise, 20 random steps leave a distance of <b>${a[1][1].toFixed(3)}</b> and 200 leave <b>${a[4][1].toFixed(3)}</b>. The ODE points use looser or tighter error limits, and the tightest one is the repo's setting. Given enough calls, all three kinds of noise reach the dashed line here, because the predictor is perfect. So this toy shows how the samplers behave, not which noise is best for real images.`;
 }
@@ -648,11 +591,12 @@ function initS() {
   const E = D.sde, drawE = () => { const v = +$('gE').value; $('vE').textContent = v; $('strip').style.backgroundPositionY = (v / 25 - 1) / 7 * 100 + '%'; $('strip').setAttribute('aria-label', `24 generated CIFAR-10 style pictures after epoch ${v}`); };
   seg('sKind', (v) => { sk = v; runS(true); }); seg('sData', (v) => { sd = v; runS(true); }); seg('sSteps', (v) => { sn = +v; runS(true); });
   $('sSeed').onclick = () => { ss++; runS(true); };
+  if (window.mlViz) window.mlViz.keep('sSeed', () => ss, (v) => { ss = v; runS(true); });
   $('sPlay').onclick = () => { if (sp >= 1) sp = 0; sPlaying = !sPlaying; drawS(); };
   $('sPos').oninput = (e) => { sp = +e.target.value / 1000; sPlaying = false; drawS(); };
   $('gE').addEventListener('input', drawE); drawE();
   $('rK').innerHTML = kpi('b', E.fid.toFixed(2), `FID on ${fmt(E.samples, 0)} pictures, lower is better`) + kpi('', E.is.toFixed(2), 'Inception Score, higher is better') + kpi('', fmt(E.train_hours, 1) + ' h', 'training on one L4 GPU') + kpi('', fmt(E.eval_seconds / 3600, 1) + ' h', `sampling at ${fmt(E.steps, 0)} steps, plus scoring`);
-  lineChart($('sdeLoss'), [{ name: 'loss', color: 'var(--c-c)', nodots: true, pts: E.train.slice(4) }], { w: 520, h: 250, xr: [0, 200], xticks: [0, 50, 100, 150, 200], xTitle: 'epoch', yfmt: (v) => fmt(v, 3) });
+  lines($('sdeLoss'), [{ name: 'loss', color: 'var(--c-c)', nodots: true, pts: E.train.slice(4) }], { w: 520, h: 250, xr: [0, 200], xticks: [0, 50, 100, 150, 200], xTitle: 'epoch', yfmt: (v) => fmt(v, 3) });
   const at25 = E.train[24][1], end = E.train[199][1], dd = D.eval.find((r) => r.nfe === 1000);
   $('rNote').innerHTML = `The loss moves only from <b>${at25.toFixed(3)}</b> at epoch 25 to <b>${end.toFixed(3)}</b> at epoch 200, so look at the pictures too. The FID of <b>${E.fid.toFixed(2)}</b> is a little better than the DDPM model in Tab 4 (<b>${dd.fid.toFixed(2)}</b>), but that is not a test of the noise: this network has 62.9M parameters against 35.7M, and each was trained once. The paper reports 2.61 for this setup, using 50,000 pictures and about 17 times as many training steps.`;
   runS(true); requestAnimationFrame((t) => { sLast = t; tickS(t); });

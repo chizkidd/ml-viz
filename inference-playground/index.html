@@ -31,6 +31,7 @@
   .hero-note { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin: 0 0 14px; font-size: .85rem; color: var(--muted); }
 </style>
 <script src="../shared/ui.js"></script>
+<script src="../shared/charts.js"></script>
 </head>
 <body>
 <div class="wrap">
@@ -69,7 +70,7 @@
         <div class="ctl" style="min-width:auto"><label>Continuous prefill budget / step</label><div class="seg" id="cPf"><button data-v="0" aria-pressed="true">unlimited</button><button data-v="4" aria-pressed="false">4</button><button data-v="2" aria-pressed="false">2</button><button data-v="1" aria-pressed="false">1</button></div></div>
         <div class="ctl" style="min-width:auto"><label>Continuous KV memory cap</label><div class="seg" id="cKv"><button data-v="none" aria-pressed="true">unlimited</button><button data-v="contig4" aria-pressed="false">4 slots (contiguous)</button><button data-v="paged4" aria-pressed="false">4 slots (paged)</button></div></div>
       </div>
-      <div class="scrub"><span class="small">time</span><input type="range" id="scrub" min="0" max="1000" value="0" aria-label="Scrub time"><span class="tt" id="tt"></span></div>
+      <div class="scrub"><span class="small">time</span><input type="range" data-nolink id="scrub" min="0" max="1000" value="0" aria-label="Scrub time"><span class="tt" id="tt"></span></div>
       <div class="callout" id="headline" style="margin-top:12px"></div>
     </div>
 
@@ -363,70 +364,12 @@ function summarize(items, B, makespan, maxItlMs, kvBlockedSteps) {
 (function () {
 'use strict';
 const $ = (id) => document.getElementById(id);
-const fmt = (x, d = 1) => (x == null ? 'n/a' : Number(x).toLocaleString('en-US', { maximumFractionDigits: d, minimumFractionDigits: 0 }));
-const kpi = (cls, v, l) => `<div class="kpi ${cls || ''}"><div class="v">${v}</div><div class="l">${l}</div></div>`;
+const { fmt, kpi, seg, niceTicks, scale, barChart, lineChart } = window.mlCharts;
+const bars = (svg, groups, o) => barChart(svg, groups, { top: 14, ...o });
 const POLICY_COLOR = { static: 'var(--c-a)', continuous: 'var(--c-b)', contiguous: 'var(--c-a)', paged: 'var(--c-b)' };
 
 if (window.mlViz) window.mlViz.initTheme('themeBtn');
 const rendered = {};
-
-/* ---------- tiny chart helpers ---------- */
-function niceTicks(lo, hi, n = 5) {
-  const span = hi - lo, raw = span / n, mag = Math.pow(10, Math.floor(Math.log10(raw)));
-  const step = [1, 2, 2.5, 5, 10].map((m) => m * mag).find((s) => span / s <= n + 1) || mag * 10;
-  const out = []; for (let v = Math.ceil(lo / step) * step; v <= hi + 1e-9; v += step) out.push(+v.toFixed(10)); return out;
-}
-function logTicks(lo, hi) {
-  const out = []; for (let e = Math.floor(Math.log10(lo)); e <= Math.ceil(Math.log10(hi)); e++)
-    for (const m of [1, 2, 5]) { const v = m * Math.pow(10, e); if (v >= lo * 0.999 && v <= hi * 1.001) out.push(v); }
-  return out;
-}
-function scale(lo, hi, a, b, log) {
-  if (log) { const l0 = Math.log(lo), l1 = Math.log(hi); return (v) => a + (Math.log(v) - l0) / (l1 - l0) * (b - a); }
-  return (v) => a + (v - lo) / (hi - lo) * (b - a);
-}
-function barChart(svg, groups, { w = 520, h = 230, fmtV = (v) => fmt(v, 0), yTitle = '', max } = {}) {
-  const m = { l: 44, r: 10, t: 14, b: 34 }, vals = groups.flatMap((g) => g.bars.map((b) => b.v || 0));
-  const top = max || Math.max(...vals) * 1.12, y = scale(0, top, h - m.b, m.t, false), ticks = niceTicks(0, top, 4);
-  const gw = (w - m.l - m.r) / groups.length, nb = groups[0].bars.length, bw = Math.min(34, (gw - 12) / nb);
-  let body = '';
-  ticks.forEach((t) => { body += `<line class="grid-l" x1="${m.l}" x2="${w - m.r}" y1="${y(t)}" y2="${y(t)}"/><text x="${m.l - 6}" y="${y(t) + 4}" text-anchor="end">${fmt(t, t < 10 ? 1 : 0)}</text>`; });
-  groups.forEach((g, i) => {
-    const cx = m.l + gw * (i + .5), x0 = cx - bw * nb / 2;
-    g.bars.forEach((b, j) => {
-      const bx = x0 + j * bw, bh = Math.max(0, y(0) - y(b.v || 0));
-      body += `<rect x="${bx + 1}" y="${y(b.v || 0)}" width="${bw - 2}" height="${bh}" rx="3" fill="${b.color}"><title>${g.label} ${b.name || ''}: ${fmtV(b.v)}</title></rect>`;
-      if (b.v != null) body += `<text x="${bx + bw / 2}" y="${Math.max(m.t + 2, y(b.v) - 4)}" text-anchor="middle" class="lbl-strong lbl-halo" style="font-size:10px">${fmtV(b.v)}</text>`;
-    });
-    body += `<text x="${cx}" y="${h - 14}" text-anchor="middle">${g.label}</text>`;
-  });
-  if (yTitle) body += `<text x="4" y="10">${yTitle}</text>`;
-  svg.innerHTML = body; svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
-}
-function lineChart(svg, series, { w = 900, h = 340, xlog = false, ylog = false, xticks, yfmt = (v) => fmt(v, 0), xfmt = (v) => fmt(v, 0), xTitle = '', yTitle = '', extra = '', overlay = '', xr, yr } = {}) {
-  const m = { l: 56, r: 118, t: 26, b: 40 }, all = series.flatMap((s) => s.pts);
-  const xs = all.map((p) => p[0]), ys = all.map((p) => p[1]).filter((v) => v > 0 || !ylog);
-  const x0 = xr ? xr[0] : Math.min(...xs), x1 = xr ? xr[1] : Math.max(...xs);
-  const y0 = yr ? yr[0] : (ylog ? Math.min(...ys) / 1.5 : 0), y1 = yr ? yr[1] : Math.max(...ys) * (ylog ? 1.6 : 1.1);
-  const sx = scale(x0, x1, m.l, w - m.r, xlog), sy = scale(y0, y1, h - m.b, m.t, ylog);
-  let b = '';
-  (ylog ? logTicks(y0, y1) : niceTicks(y0, y1, 5)).forEach((t) => { b += `<line class="grid-l" x1="${m.l}" x2="${w - m.r}" y1="${sy(t)}" y2="${sy(t)}"/><text x="${m.l - 6}" y="${sy(t) + 4}" text-anchor="end">${yfmt(t)}</text>`; });
-  (xticks || niceTicks(x0, x1, 6)).forEach((t) => { b += `<line class="axis" x1="${sx(t)}" x2="${sx(t)}" y1="${h - m.b}" y2="${h - m.b + 4}"/><text x="${sx(t)}" y="${h - m.b + 17}" text-anchor="middle">${xfmt(t)}</text>`; });
-  b += `<line class="axis" x1="${m.l}" x2="${w - m.r}" y1="${h - m.b}" y2="${h - m.b}"/>`;
-  if (xTitle) b += `<text x="${(m.l + w - m.r) / 2}" y="${h - 4}" text-anchor="middle">${xTitle}</text>`;
-  if (yTitle) b += `<text x="4" y="11">${yTitle}</text>`;
-  b += extra ? extra({ sx, sy, m, w, h }) : '';
-  series.forEach((s) => {
-    const d = s.pts.map((p, i) => `${i ? 'L' : 'M'}${sx(p[0]).toFixed(1)},${sy(p[1]).toFixed(1)}`).join(' ');
-    b += `<path d="${d}" fill="none" stroke="${s.color}" stroke-width="${s.width || 2.4}" ${s.dash ? `stroke-dasharray="${s.dash}"` : ''} stroke-linejoin="round" stroke-linecap="round"/>`;
-    if (!s.nodots) s.pts.forEach((p) => { b += `<circle cx="${sx(p[0])}" cy="${sy(p[1])}" r="3.6" fill="${s.color}"><title>${s.name}: x=${xfmt(p[0])}, y=${yfmt(p[1])}</title></circle>`; });
-  });
-  b += overlay ? overlay({ sx, sy, m, w, h }) : '';
-  const ends = series.filter((s) => s.name && s.pts.length).map((s) => { const l = s.pts[s.pts.length - 1]; return { s, x: sx(l[0]) + 8, y: sy(l[1]) + 4 }; }).sort((a, c) => a.y - c.y);
-  for (let i = 1; i < ends.length; i++) if (ends[i].y - ends[i - 1].y < 14) ends[i].y = ends[i - 1].y + 14;
-  ends.forEach((e) => { b += `<text x="${e.x}" y="${e.y}" class="lbl-halo" style="fill:${e.s.color};font-weight:600">${e.s.name}</text>`; });
-  svg.innerHTML = b; svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
-}
 
 /* =====================================================================
    1. BATCHING LAB
@@ -512,17 +455,14 @@ function frame(force) {
 function loop() { if (!$('p1').hidden) frame(false); requestAnimationFrame(loop); }
 ['cB', 'cR', 'cL'].forEach((id) => $(id).addEventListener('input', runSims));
 $('reroll').onclick = () => { seed = (seed * 7919 + 13) % 100000; paused = window.mlViz ? window.mlViz.reducedMotion() : false; runSims(); syncPlay(); };
+if (window.mlViz) window.mlViz.keep('reroll', () => seed, (v) => { seed = v; runSims(); });
 $('play').onclick = () => { if (tNow >= tMax) tNow = 0; paused = !paused; syncPlay(); last = performance.now(); };
 $('scrub').oninput = (e) => { tNow = +e.target.value / 1000 * tMax; paused = true; syncPlay(); frame(true); };
 $('speed').querySelectorAll('button').forEach((b) => b.onclick = () => {
   speed = +b.dataset.s; $('speed').querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
 });
-$('cPf').querySelectorAll('button').forEach((b) => b.onclick = () => {
-  cPf = +b.dataset.v; $('cPf').querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); runSims();
-});
-$('cKv').querySelectorAll('button').forEach((b) => b.onclick = () => {
-  cKv = b.dataset.v; $('cKv').querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); runSims();
-});
+seg('cPf', (v) => { cPf = +v; runSims(); });
+seg('cKv', (v) => { cKv = v; runSims(); });
 
 // measured chart (closed loop + open loop D.load) + calibration table
 let mBatchMode = 'closed';
@@ -531,7 +471,7 @@ function drawBatchMeasured() {
     $('mBatchSub').textContent = 'Stage 4 of mini-vllm, the same mixed workload, 64 requests, all present at t=0 (closed loop). Goodput in tokens per second.';
     const bs = [...new Set(D.closed.map((r) => r.B))];
     const groups = bs.map((B) => ({ label: `B = ${B}`, bars: ['static', 'continuous'].map((p) => ({ name: p, v: D.closed.find((r) => r.B === B && r.policy === p).goodput_tok_s, color: POLICY_COLOR[p] })) }));
-    barChart($('mClosed'), groups, { w: 620, h: 240, yTitle: 'tokens per second' });
+    bars($('mClosed'), groups, { w: 620, h: 240, yTitle: 'tokens per second' });
     $('mBatchNote').hidden = true;
   } else {
     $('mBatchSub').textContent = 'Stage 4 of mini-vllm, open-loop Poisson arrivals at B = 16 slots across 0.5 to 8 req/s. Goodput in tokens per second.';
@@ -547,11 +487,7 @@ function drawBatchMeasured() {
     $('mBatchNote').innerHTML = `Under open-loop traffic (B = 16), static batching hits a wall around <b>${fmt(s8.goodput_tok_s, 0)} tok/s</b> with median TTFT climbing to <b>${fmt(s8.ttft_p50_s, 1)} s</b> at 8 req/s, while continuous batching delivers <b>${fmt(c8.goodput_tok_s, 0)} tok/s</b> at a <b>${fmt(c8.ttft_p50_s * 1000, 0)} ms</b> median TTFT.`;
   }
 }
-$('mBatchMode').querySelectorAll('button').forEach((b) => b.onclick = () => {
-  mBatchMode = b.dataset.v;
-  $('mBatchMode').querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
-  drawBatchMeasured();
-});
+seg('mBatchMode', (v) => { mBatchMode = v; drawBatchMeasured(); });
 (function () {
   drawBatchMeasured();
   const bs = [...new Set(D.closed.map((r) => r.B))];
@@ -572,12 +508,9 @@ $('mBatchMode').querySelectorAll('button').forEach((b) => b.onclick = () => {
 const SLOT = 732, PALETTE = ['#2f5fd0', '#8a6bbd', '#0f8a6d', '#c8641b', '#b0436a', '#3d8fb0', '#7a8a1f', '#c0392b'];
 let kvS = 4, kvBS = 16, kvSeed = 11;
 function initKV() {
-  const mk = (id, vals, cur, cb) => {
-    $(id).innerHTML = vals.map((v) => `<button data-v="${v}" aria-pressed="${v === cur}">${v}</button>`).join('');
-    $(id).querySelectorAll('button').forEach((b) => b.onclick = () => { cb(+b.dataset.v); $(id).querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); drawKV(); });
-  };
-  mk('segS', [2, 4, 8, 16], kvS, (v) => { kvS = v; }); mk('segBS', [8, 16, 32, 64, 128, 256], kvBS, (v) => { kvBS = v; });
+  seg('segS', [2, 4, 8, 16], kvS, (v) => { kvS = +v; drawKV(); }); seg('segBS', [8, 16, 32, 64, 128, 256], kvBS, (v) => { kvBS = +v; drawKV(); });
   $('resample').onclick = () => { kvSeed = (kvSeed * 31 + 7) % 100000; drawKV(); };
+  if (window.mlViz) window.mlViz.keep('resample', () => kvSeed, (v) => { kvSeed = v; drawKV(); });
   drawKV(); drawKVMeasured();
 }
 function kvRequests(n, seed) {
@@ -622,11 +555,11 @@ function drawKV() {
 }
 function drawKVMeasured() {
   const budgets = [2, 4, 8, 16];
-  barChart($('mMem'), budgets.map((s) => ({ label: `${s} slots`, bars: ['contiguous', 'paged'].map((p) => ({ name: p, v: D.mem.find((r) => r.budget_slots === s && r.policy === p).goodput_tok_s, color: POLICY_COLOR[p] })) })), { w: 520, h: 220, yTitle: 'tokens per second' });
+  bars($('mMem'), budgets.map((s) => ({ label: `${s} slots`, bars: ['contiguous', 'paged'].map((p) => ({ name: p, v: D.mem.find((r) => r.budget_slots === s && r.policy === p).goodput_tok_s, color: POLICY_COLOR[p] })) })), { w: 520, h: 220, yTitle: 'tokens per second' });
   const g = budgets.map((s) => D.mem.find((r) => r.budget_slots === s && r.policy === 'paged').goodput_tok_s / D.mem.find((r) => r.budget_slots === s && r.policy === 'contiguous').goodput_tok_s);
   const fa = D.mem.filter((r) => r.policy === 'contiguous').map((r) => r.kv_fill), fb = D.mem.filter((r) => r.policy === 'paged').map((r) => r.kv_fill);
   $('memNote').innerHTML = `Paged wins <b>${fmt(g[0], 1)}x</b> when memory is tightest (2 slots) and the gap closes to <b>${fmt(g[3], 2)}x</b> when memory is plentiful. Contiguous slots only used about <b>${fmt(Math.min(...fa) * 100, 0)} to ${fmt(Math.max(...fa) * 100, 0)}%</b> of the pool for real tokens, paged about <b>${fmt(fb[0] * 100, 0)}%</b>.`;
-  barChart($('mBlock'), D.block_size.map((r) => ({ label: String(r.block_size), bars: [{ name: 'rounding waste %', v: r.rounding_pct, color: 'var(--warn)' }] })), { w: 520, h: 220, fmtV: (v) => fmt(v, 1) + '%', yTitle: '% of pool lost to block rounding' });
+  bars($('mBlock'), D.block_size.map((r) => ({ label: String(r.block_size), bars: [{ name: 'rounding waste %', v: r.rounding_pct, color: 'var(--warn)' }] })), { w: 520, h: 220, fmtV: (v) => fmt(v, 1) + '%', yTitle: '% of pool lost to block rounding' });
   const gs = D.block_size.map((r) => r.goodput_tok_s);
   const ov = D.block_size.map((r) => r.step_vs_contiguous_x).filter(Boolean);
   const refNote = D.block_size_ref ? ` Against a contiguous reference with plenty of memory (<b>${fmt(D.block_size_ref.goodput_tok_s, 0)} tok/s</b>), the PyTorch gather through the block table adds about <b>${fmt((Math.min(...ov) - 1) * 100, 0)}–${fmt((Math.max(...ov) - 1) * 100, 0)}%</b> per step.` : '';
@@ -779,7 +712,7 @@ function drawXover() {
    ===================================================================== */
 let vSize = '1.5B', vMetric = 'tpot', vLog = true, vHf = 'eng', vAbl = 's13';
 function initVs() {
-  const wire = (id, set, fn) => $(id).querySelectorAll('button').forEach((b) => b.onclick = () => { set(b.dataset.v); $(id).querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); (fn || drawVs)(); });
+  const wire = (id, set, fn) => seg(id, (v) => { set(v); (fn || drawVs)(); });
   wire('segSize', (v) => { vSize = v; }, () => { drawVs(); drawAbl(); });
   wire('segMetric', (v) => { vMetric = v; });
   wire('segScale', (v) => { vLog = v === 'log'; });
@@ -841,7 +774,7 @@ function drawModes() {
       return { name: m, v: r ? r.tpot_p50_ms : 0, color: cols[m] };
     }),
   }));
-  barChart($('vModes'), groups, { w: 500, h: 225, fmtV: (v) => fmt(v, 1), yTitle: 'median TPOT (ms)' });
+  bars($('vModes'), groups, { w: 500, h: 225, fmtV: (v) => fmt(v, 1), yTitle: 'median TPOT (ms)' });
 }
 function drawAbl() {
   const rows = (vAbl === 's13' ? D.s13_ablation : D.s14_ablation).filter((r) => r.size === vSize);
@@ -849,7 +782,7 @@ function drawAbl() {
     label: r.variant,
     bars: [{ name: r.system, v: r.tpot_p50_ms, color: r.variant === 'V6' || r.variant === 'K4' || r.variant === 'K1' ? 'var(--c-b)' : (r.variant === 'V1' || r.variant === 'B0' ? 'var(--c-a)' : 'var(--c-c)') }],
   }));
-  barChart($('vAbl'), groups, { w: 500, h: 220, fmtV: (v) => fmt(v, 0), yTitle: 'median TPOT at 8 req/s (ms)' });
+  bars($('vAbl'), groups, { w: 500, h: 220, fmtV: (v) => fmt(v, 0), yTitle: 'median TPOT at 8 req/s (ms)' });
   if (vAbl === 's13') {
     const v1 = rows.find((r) => r.variant === 'V1'), v3 = rows.find((r) => r.variant === 'V3'), v6 = rows.find((r) => r.variant === 'V6');
     $('ablNote').innerHTML = v1 && v3 && v6
@@ -866,7 +799,7 @@ function drawSingle() {
   const sys = ['vLLM', 'engine graph (HTTP)', 'HF sequential'], names = { 'vLLM': 'vLLM', 'engine graph (HTTP)': 'mini-vllm', 'HF sequential': 'HF' };
   const col = { 'vLLM': 'var(--c-c)', 'engine graph (HTTP)': 'var(--c-b)', 'HF sequential': 'var(--c-d)' };
   const groups = ['0.5B', '1.5B'].map((sz) => ({ label: 'Qwen2.5 ' + sz, bars: sys.map((s) => { const rows = D.latency.filter((r) => r.size === sz && r.system === s); return { name: names[s], v: rows.reduce((a, r) => a + r.tpot_ms, 0) / rows.length, color: col[s] }; }) }));
-  barChart($('vSingle'), groups, { w: 520, h: 230, fmtV: (v) => fmt(v, 1), yTitle: 'ms per token' });
+  bars($('vSingle'), groups, { w: 520, h: 230, fmtV: (v) => fmt(v, 1), yTitle: 'ms per token' });
   $('vSingle').insertAdjacentHTML('afterend', `<div class="legend">${sys.map((s) => `<span><i style="background:${col[s]}"></i>${names[s]}</span>`).join('')}</div>`);
 }
 function drawCap() {

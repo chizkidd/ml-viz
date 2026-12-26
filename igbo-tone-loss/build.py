@@ -1,6 +1,6 @@
 """Assemble index.html from template.html + data.json.
 
-python3 build.py            -> index.html (links ../shared/theme.css and ../shared/ui.js)
+python3 build.py            -> index.html (links the files in ../shared)
 python3 build.py --inline   -> index.inline.html (theme + ui.js inlined, standalone file)
 """
 import json
@@ -14,12 +14,11 @@ rows_json = json.dumps(payload["rows"], ensure_ascii=False, separators=(",", ":"
 inline = "--inline" in sys.argv
 if inline:
     theme = (here.parent / "shared/theme.css").read_text(encoding="utf-8")
-    ui = (here.parent / "shared/ui.js").read_text(encoding="utf-8")
     theme_tag = f"<style>\n{theme}\n</style>"
-    ui_tag = f"<script>\n{ui}\n</script>"
+    ui_tag = "\n".join(f"<script>\n{(here.parent / 'shared' / js).read_text(encoding='utf-8')}\n</script>" for js in ("ui.js", "charts.js"))
 else:
     theme_tag = '<link rel="stylesheet" href="../shared/theme.css">'
-    ui_tag = '<script src="../shared/ui.js"></script>'
+    ui_tag = '<script src="../shared/ui.js"></script>\n<script src="../shared/charts.js"></script>'
 
 out = (
     tpl.replace("<!--__THEME__-->", theme_tag)

@@ -22,12 +22,18 @@ Interactive explainers for ML, RL, optimization, architectures, speech, and LLM 
 2. Settings, Pages, Source: *Deploy from a branch*, branch `main`, folder `/ (root)`.
 3. The site appears at `https://<user>.github.io/ml-viz/`.
 
-Every page loads `shared/theme.css` and `shared/ui.js` (persisted dark/light theme, accessible ARIA tabs with `#hash` deep-linking, reduced-motion check, and delegated hover/touch/focus SVG tooltips) through relative links, so keep the folder layout as is.
+Every page loads three shared files through relative links, so keep the folder layout as is:
+
+- `shared/theme.css`: colours, type and layout for light and dark.
+- `shared/ui.js`: persisted dark/light theme, accessible ARIA tabs with `#hash` deep-linking, links that carry a tab's settings, reduced-motion check, and hover/touch/focus SVG tooltips.
+- `shared/charts.js`: line and bar charts, axis ticks, number tiles and button rows. Diagrams that only one page needs stay in that page.
+
+**Links with settings.** Changing a slider or a choice updates the address, and "Copy link" copies it, for example `qlora/#memory?mM=Llama+3.2+3B&mR=v16&mG=v24`. A link holds the open tab's sliders, choices and random seeds. It leaves out playback position and anything typed into a text box. Settings are stored by element id, so renaming an id makes old links skip that setting. The comment above `keep` in `shared/ui.js` explains how to add a seed or leave something out.
 
 ## Build & verify everything
 
 ```bash
-sh scripts/check.sh                # rebuilds all pages and runs all 12 test suites
+sh scripts/check.sh                # rebuilds all pages and runs all 13 test suites
 sh scripts/check.sh --check-clean  # also fails if generated index.html drifted (run in CI)
 ```
 
@@ -50,7 +56,7 @@ This opens every page in a real browser (light, dark and phone width), presses e
 - **`igbo-tone-loss/`**: `python3 igbo-tone-loss/extract_data.py /path/to/igbo-asr-tonal-evaluation-research > igbo-tone-loss/data.json && python3 igbo-tone-loss/build.py`
 - **`tone-marks-in-text/`**: `python3 tone-marks-in-text/extract_data.py /path/to/flores200_dataset > tone-marks-in-text/data.json && python3 tone-marks-in-text/build.py` (the script lists the download and the pinned packages)
 
-Every builder also supports `--inline` (`python3 <folder>/build.py --inline`) to write a single standalone `index.inline.html` with `shared/theme.css` and `shared/ui.js` inlined.
+Every builder also supports `--inline` (`python3 <folder>/build.py --inline`) to write a single standalone `index.inline.html` with the shared files inlined.
 
 ## Learning paths and sources
 `scripts/site.json` holds the learning paths and the "Where this came from" text for every page. `python3 scripts/site.py` writes both into the pages, along with the tags for the picture shown when a link is shared, and `scripts/check.sh` runs it first. When a page's data changes, update its commit there.
@@ -64,4 +70,4 @@ python3 scripts/site.py                        # link it, then rebuild with scri
 The pictures are in `shared/previews/`. Redraw one when the chart it shows changes; nothing checks this for you.
 
 ## Adding a visualization
-Create a folder, link `../shared/theme.css` and `../shared/ui.js`, reuse the tokens (`--c-a`, `--c-b`, badges, tabs, cards), add a card to the root `index.html`, add the page to `scripts/site.json` (copy the `site:` and `share:` comment pairs from another page), draw its picture with `scripts/previews.py`, and wire its build/test into `scripts/check.sh` (the browser check finds new pages by itself).
+Create a folder, link `../shared/theme.css`, `../shared/ui.js` and `../shared/charts.js`, reuse the tokens (`--c-a`, `--c-b`, badges, tabs, cards), add a card to the root `index.html`, add the page to `scripts/site.json` (copy the `site:` and `share:` comment pairs from another page), draw its picture with `scripts/previews.py`, and wire its build/test into `scripts/check.sh` (the browser check finds new pages by itself).

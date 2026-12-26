@@ -12,6 +12,8 @@ button, picks each select option and moves each slider to its ends, then looks f
   overflow   sideways scrolling of the whole page
   clipped    controls or button rows cut off by their container
   overlap    two chart labels drawn on top of each other, or a label outside its chart
+  link       a copied link that does not bring back the same settings, charts and text. For this, every setting on a
+             tab is changed once, and the link is opened in a new page
 """
 import concurrent.futures as cf, multiprocessing, os, pathlib, sys, tempfile
 
@@ -64,6 +66,32 @@ CONTROLS = r"""() => {
   p.querySelectorAll('select').forEach((s) => { if (on(s)) { const v = s.value; [...s.options].forEach((o) => __acts.push([`${s.id} = ${o.value}`, () => { s.value = o.value; s.dispatchEvent(new Event('input', { bubbles: true })); s.dispatchEvent(new Event('change', { bubbles: true })); }])); __acts.push([`${s.id} back to ${v}`, () => { s.value = v; s.dispatchEvent(new Event('input', { bubbles: true })); s.dispatchEvent(new Event('change', { bubbles: true })); }]); } });
   p.querySelectorAll('input[type=range]').forEach((s) => { if (on(s)) { const v = s.value; [s.min || '0', s.max || '100', v].forEach((x) => __acts.push([`${s.id} = ${x}`, () => { s.value = x; s.dispatchEvent(new Event('input', { bubbles: true })); s.dispatchEvent(new Event('change', { bubbles: true })); }])); } });
   return __acts.map((a) => a[0]);
+}"""
+
+
+# Changes every setting the link of the visible tab carries, in page order. Returns how many it changed.
+CHANGE = r"""() => {
+  const p = document.querySelector('.panel:not([hidden])'), fire = (e) => ['input', 'change'].forEach((t) => e.dispatchEvent(new Event(t, { bubbles: true })));
+  const query = () => { document.getElementById('copyLink').click(); return new URLSearchParams(location.hash.split('?')[1] || ''); };
+  const change = (e) => {
+    if (e.tagName === 'SELECT') { e.selectedIndex = e.selectedIndex === e.options.length - 1 ? 0 : e.options.length - 1; fire(e); }
+    else if (e.type === 'range') { const v = e.value, lo = +(e.min || 0), hi = +(e.max || 100); e.value = lo + (hi - lo) * .3; if (e.value === v) e.value = lo + (hi - lo) * .7; fire(e); }
+    else if (e.tagName === 'BUTTON') e.click();
+    else [...e.querySelectorAll('button')].filter((b) => b.getAttribute('aria-pressed') !== 'true').pop()?.click();
+  };
+  const own = [...p.querySelectorAll('select, input[type=range], .seg')].filter((e) => e.id && !e.hasAttribute('data-nolink'));
+  own.forEach(change);
+  const extra = [...query().keys()].map((id) => document.getElementById(id)).filter((e) => !own.includes(e));  // seeds and the like
+  extra.forEach(change);
+  return own.length + extra.length;
+}"""
+
+# What the reader sees on the visible tab, apart from run times and the like (data-nolink).
+VIEW = r"""() => {
+  const p = document.querySelector('.panel:not([hidden])');
+  let text = p.innerText;
+  p.querySelectorAll('[data-nolink]').forEach((e) => { if (e.innerText) text = text.replace(e.innerText, ''); });
+  return { tab: p.id, busy: !!p.querySelector('.progress:not([hidden])'), settings: location.hash.split('?')[1] || '', text, charts: [...p.querySelectorAll('svg')].map((s) => s.innerHTML).join('') };
 }"""
 
 
@@ -120,11 +148,53 @@ def check(job):
     return [(k, f"{name} [{mode}]", at, m) for (k, m), at in found.items()]
 
 
+def check_links(path, share, of):
+    """Every `of`-th tab of one page: change all settings, copy the link, open it fresh and compare."""
+    path, found = pathlib.Path(path), []
+    ctx = browser().new_context(viewport={"width": 1180, "height": 900}, reduced_motion="reduce")
+
+    def view(g):
+        last = None
+        for _ in range(40):  # some charts are drawn in steps
+            now = g.evaluate(VIEW)
+            if now == last and not now["busy"]:
+                return now
+            last = now
+            g.wait_for_timeout(150)
+        return last
+
+    g = ctx.new_page()
+    g.goto(path.as_uri())
+    tabs = g.eval_on_selector_all('.tab[role="tab"]', "t => t.map(x => x.dataset.p)")
+    for t in tabs[share::of]:
+        g.goto("about:blank")
+        g.goto(path.as_uri())
+        g.click(f'.tab[data-p="{t}"]')
+        if not g.evaluate(CHANGE):
+            continue
+        g.click("#copyLink")
+        url, a = g.url, view(g)
+        g.goto("about:blank")
+        g.goto(url)
+        b = view(g)
+        g.click("#copyLink")
+        b["settings"] = g.evaluate(VIEW)["settings"]
+        if not a["settings"]:
+            found.append(("link", path.parent.name, f"tab {t}", "the link carries no settings"))
+        found += [("link", path.parent.name, f"tab {t}", f"{k} differ after opening the copied link") for k in a if a[k] != b[k]]
+    ctx.close()
+    return found
+
+
+def job(j):
+    return check_links(*j) if len(j) == 3 else check(j)
+
+
 def run(jobs):
     """Runs the jobs side by side and drops repeats of one problem on one page."""
     seen = {}
     with cf.ProcessPoolExecutor(min(6, os.cpu_count() or 2), multiprocessing.get_context("spawn")) as ex:
-        for r in ex.map(check, jobs):
+        for r in ex.map(job, jobs):
             for kind, page, at, msg in r:
                 seen.setdefault((kind, page, msg), at)
     return [(kind, page, at, msg) for (kind, page, msg), at in seen.items()]
@@ -148,8 +218,18 @@ def self_test():
             f.parent.mkdir()
             f.write_text(page % body, encoding="utf-8")
             jobs.append((str(f), "light", True, 0, 1))
+        # Two tabbed pages for the link check: one restores its seed, one shows something the link leaves out.
+        ui = (ROOT / "shared/ui.js").as_uri()
+        for kind, keep in {"clean-link": "mlViz.keep('b', () => seed, (v) => { seed = v; draw(); });", "link": ""}.items():
+            f = pathlib.Path(d) / kind / "index.html"
+            f.parent.mkdir()
+            f.write_text(page % f'''<button id="themeBtn"></button><div id="tabs"><button class="tab" role="tab" data-p="p1">one</button></div>
+<section class="panel" id="p1"><input type="range" id="r"><button class="btn" id="b">New seed</button><p id="o"></p></section>
+<script src="{ui}"></script><script>let seed = 1; const draw = () => {{ o.textContent = seed + ' ' + r.value{'' if keep else ' + Math.random()'}; }}; r.oninput = draw; b.onclick = () => {{ seed++; draw(); }};
+{keep} draw(); mlViz.initTabs({{ slugs: {{ p1: 'one' }} }});</script>''', encoding="utf-8")
+            jobs.append((str(f), 0, 1))
         got = {(where.split()[0], kind) for kind, where, _, _ in run(jobs)}
-    want = {(kind, kind) for kind in faults}
+    want = {(kind, kind) for kind in [*faults, "link"]}
     assert got == want, f"self-test: missed {sorted(want - got)}, false alarms {sorted(got - want)}"
     print("browser check self-test: OK")
 
@@ -161,7 +241,7 @@ def main(args):
     paths = [ROOT / a / "index.html" for a in args] or [ROOT / "index.html", *sorted(ROOT.glob("*/index.html"))]
     # Colours do not change what controls do, so the dark pass only opens the tabs.
     jobs = [(str(p), m, True, i, SHARES) for i in range(SHARES) for p in paths for m in ("light", "phone")]
-    problems = run(jobs + [(str(p), "dark", False, 0, 1) for p in paths])
+    problems = run(jobs + [(str(p), i, 2) for i in range(2) for p in paths if p.parent != ROOT] + [(str(p), "dark", False, 0, 1) for p in paths])
     for kind, page, at, msg in problems:
         print(f"{kind:9}{page} {at}: {msg}")
     print(f"browser check: {len(paths)} pages, {len(problems)} problems")

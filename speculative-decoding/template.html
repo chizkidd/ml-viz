@@ -415,35 +415,15 @@ const D = /*__DATA__*/;
 
 const S = window.SPECSIM;
 const $ = (id) => document.getElementById(id);
+const { kpi, seg, niceTicks } = window.mlCharts;
 const fmt = (x, d = 1) => (x == null || Number.isNaN(x) ? 'n/a' : Number(x).toLocaleString('en-US', { maximumFractionDigits: d, minimumFractionDigits: d }));
 const fmt0 = (x) => (x == null ? 'n/a' : Number(x).toLocaleString('en-US', { maximumFractionDigits: 0 }));
 const esc = (str) => String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-const kpi = (cls, v, l) => `<div class="kpi ${cls || ''}"><div class="v">${v}</div><div class="l">${l}</div></div>`;
 
 if (window.mlViz) window.mlViz.initTheme('themeBtn');
 
-function bindSeg(id, onChange) {
-  const el = $(id);
-  if (!el) return;
-  el.addEventListener('click', (e) => {
-    const btn = e.target.closest('button[data-v]');
-    if (!btn) return;
-    Array.prototype.forEach.call(el.querySelectorAll('button[data-v]'), (b) => {
-      b.setAttribute('aria-pressed', String(b === btn));
-    });
-    onChange(btn.dataset.v);
-  });
-}
 
 /* ---------- Reusable SVG chart helpers ---------- */
-function niceTicks(lo, hi, n = 5) {
-  if (hi <= lo) return [lo];
-  const span = hi - lo, raw = span / n, mag = Math.pow(10, Math.floor(Math.log10(raw)));
-  const step = [1, 2, 2.5, 5, 10].map((m) => m * mag).find((s) => span / s <= n + 1) || mag * 10;
-  const out = [];
-  for (let v = Math.ceil(lo / step) * step; v <= hi + 1e-9; v += step) out.push(+v.toFixed(10));
-  return out;
-}
 
 function linScale(lo, hi, a, b) {
   return (v) => a + ((v - lo) / (hi - lo || 1)) * (b - a);
@@ -825,9 +805,9 @@ function renderVerifyCost() {
     : `<b>Stage 6 (Qwen2.5-0.5B fp16):</b> Checking 9 tokens at batch 1 costs <b>${fmt(b1_9.rel_to_one_token, 2)}×</b> (an always-right oracle at k = 8 reaches <b>${fmt(oracle8.speedup_x, 2)}×</b> speedup). At batch 64, checking 9 tokens rises to <b>${fmt(b64_9.rel_to_one_token, 2)}×</b>, shrinking the free-verify window.`;
 }
 
-bindSeg('tProp', (v) => { tState.proposer = v; rebuildTrace('start'); });
-bindSeg('tWork', (v) => { tState.workload = v; rebuildTrace('start'); });
-bindSeg('vCostModel', (v) => { tState.verifyModel = v; renderVerifyCost(); });
+seg('tProp', (v) => { tState.proposer = v; rebuildTrace('start'); });
+seg('tWork', (v) => { tState.workload = v; rebuildTrace('start'); });
+seg('vCostModel', (v) => { tState.verifyModel = v; renderVerifyCost(); });
 $('tK').addEventListener('input', (e) => { tState.k = Number(e.target.value); rebuildTrace('start'); });
 $('tStep').addEventListener('click', () => {
   stopPlay();
@@ -837,6 +817,7 @@ $('tStep').addEventListener('click', () => {
 });
 $('tReset').addEventListener('click', () => { stopPlay(); tState.stepIdx = 1; renderTab1(); });
 $('tSeed').addEventListener('click', () => { tState.seed = (tState.seed * 37 + 13) % 997 + 1; rebuildTrace('start'); });
+if (window.mlViz) window.mlViz.keep('tSeed', () => tState.seed, (v) => { tState.seed = v; rebuildTrace('start'); });
 $('tPlay').addEventListener('click', () => {
   if (tState.timer) { stopPlay(); return; }
   if (tState.stepIdx >= tState.trace.totalRounds) tState.stepIdx = 1;
@@ -1095,6 +1076,8 @@ $('lawPresets').addEventListener('click', (e) => {
   renderLaw();
 });
 
+if (window.mlViz) window.mlViz.keep('lawPresets', () => lawState.preset || '', (v) => [...$('lawPresets').children].find((b) => b.dataset.id === v)?.click());
+
 ['sAlpha', 'sK', 'sC', 'sV'].forEach((id) => {
   $(id).addEventListener('input', () => {
     lawState.alpha = Number($('sAlpha').value);
@@ -1107,8 +1090,8 @@ $('lawPresets').addEventListener('click', (e) => {
   });
 });
 
-bindSeg('mScoreStage', (v) => { lawState.scoreStage = v; renderScoreboard(); });
-bindSeg('mScoreTarget', (v) => { lawState.scoreTarget = v; renderScoreboard(); });
+seg('mScoreStage', (v) => { lawState.scoreStage = v; renderScoreboard(); });
+seg('mScoreTarget', (v) => { lawState.scoreTarget = v; renderScoreboard(); });
 
 /* ============================================================
    TAB 3: WHY INT8 & SPECULATION DON'T MULTIPLY
@@ -1311,11 +1294,11 @@ function renderBestStack() {
   $('mBestTable').innerHTML = th + '</tbody>';
 }
 
-bindSeg('mInt8Metric', (v) => { cState.int8Metric = v; renderInt8Win(); });
-bindSeg('mBlockTarget', (v) => { cState.blockTarget = v; renderBlockCost(); });
-bindSeg('mMultTarget', (v) => { cState.multTarget = v; renderNonComposition(); });
-bindSeg('mMultK', (v) => { cState.multK = Number(v); renderNonComposition(); });
-bindSeg('mBestTarget', (v) => { cState.bestTarget = v; renderBestStack(); });
+seg('mInt8Metric', (v) => { cState.int8Metric = v; renderInt8Win(); });
+seg('mBlockTarget', (v) => { cState.blockTarget = v; renderBlockCost(); });
+seg('mMultTarget', (v) => { cState.multTarget = v; renderNonComposition(); });
+seg('mMultK', (v) => { cState.multK = Number(v); renderNonComposition(); });
+seg('mBestTarget', (v) => { cState.bestTarget = v; renderBestStack(); });
 
 /* ---------- Lazy/eager tab init at END of IIFE (no TDZ on #hash deep-link) ---------- */
 const rendered = {};

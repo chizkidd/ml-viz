@@ -53,6 +53,7 @@
   .kpi.bad .v { color: var(--bad); }
 </style>
 <script src="../shared/ui.js"></script>
+<script src="../shared/charts.js"></script>
 </head>
 <body>
 <div class="wrap">
@@ -1157,7 +1158,7 @@
 'use strict';
 const M = window.MUONSIM;
 const $ = (id) => document.getElementById(id);
-const kpi = (cls, v, l) => `<div class="kpi ${cls || ''}"><div class="v">${v}</div><div class="l">${l}</div></div>`;
+const { kpi, seg } = window.mlCharts;
 const fmtSci = (x) => {
   if (!isFinite(x)) return 'overflow';
   if (x === 0) return '0';
@@ -1168,15 +1169,6 @@ const fmtSci = (x) => {
 
 if (window.mlViz) window.mlViz.initTheme('themeBtn');
 
-function seg(id, vals, cur, cb, label) {
-  $(id).innerHTML = vals.map((v) => `<button type="button" data-v="${v}" aria-pressed="${String(v) === String(cur)}">${label ? label(v) : v}</button>`).join('');
-  $(id).querySelectorAll('button').forEach((b) => {
-    b.onclick = () => {
-      $(id).querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
-      cb(b.dataset.v);
-    };
-  });
-}
 
 /* =========================================================
    TAB 1: NEWTON-SCHULZ ORTHOGONALIZATION
@@ -1379,7 +1371,9 @@ $('bStep1').onclick = () => { stopPlay1(); P1.iter = (P1.iter + 1) % 7; $('rIter
 $('bPlay1').onclick = play1;
 $('bIter5').onclick = () => { stopPlay1(); P1.iter = 5; $('rIter1').value = 5; $('vIter1').textContent = '5 / 6'; draw1(); };
 $('bReset1').onclick = () => { stopPlay1(); P1.iter = 0; $('rIter1').value = 0; $('vIter1').textContent = '0 / 6'; draw1(); };
-$('bSeed1').onclick = () => { stopPlay1(); P1.seed++; $('pSeed1').textContent = `seed ${P1.seed}`; rebuildNS(); };
+const setSeed1 = (v) => { stopPlay1(); P1.seed = v; $('pSeed1').textContent = `seed ${v}`; rebuildNS(); };
+$('bSeed1').onclick = () => setSeed1(P1.seed + 1);
+if (window.mlViz) window.mlViz.keep('bSeed1', () => P1.seed, setSeed1);
 
 /* =========================================================
    TAB 2: ADAMW VS MUON
@@ -1729,7 +1723,9 @@ function draw3() {
 seg('segClip3', ['on', 'off'], 'on', (v) => { P3.clipOn = v === 'on'; draw3(); }, (v) => (v === 'on' ? 'ON (QK-Clip)' : 'OFF (raw Muon)'));
 $('rTau3').oninput = (e) => { P3.tau = +e.target.value; $('vTau3').textContent = String(P3.tau); run3(); };
 $('rSteps3').oninput = (e) => { P3.steps = +e.target.value; $('vSteps3').textContent = String(P3.steps); run3(); };
-$('bSeed3').onclick = () => { P3.seed++; $('pSeed3').textContent = `seed ${P3.seed}`; run3(); };
+const setSeed3 = (v) => { P3.seed = v; $('pSeed3').textContent = `seed ${v}`; run3(); };
+$('bSeed3').onclick = () => setSeed3(P3.seed + 1);
+if (window.mlViz) window.mlViz.keep('bSeed3', () => P3.seed, setSeed3);
 
 /* =========================================================
    INITIALIZE ALL TABS & DEEP-LINKING (initTabs at END of IIFE!)

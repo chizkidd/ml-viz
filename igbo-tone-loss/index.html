@@ -62,6 +62,7 @@
   .meta-box b { color: var(--ink); }
 </style>
 <script src="../shared/ui.js"></script>
+<script src="../shared/charts.js"></script>
 </head>
 <body>
 <div class="wrap">
@@ -287,9 +288,9 @@ const ROWS = [{"id":1,"clip_id":"01","row_idx":0,"file":"01_script_names.wav","a
 (function () {
 'use strict';
 const $ = (id) => document.getElementById(id);
+const { kpi, seg } = window.mlCharts;
 const esc = (s) => s.replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
 const pct = (x, d = 1) => (Number.isFinite(x) ? (x * 100).toFixed(d) + '%' : 'n/a');
-const kpi = (cls, v, l) => `<div class="kpi ${cls || ''}"><div class="v">${v}</div><div class="l">${l}</div></div>`;
 
 const MIN_INFORMATIVE_CLIPS = 10;
 const LANG_GROUPS = [
@@ -310,10 +311,6 @@ const HIST_CATS = [
 if (window.mlViz) window.mlViz.initTheme('themeBtn');
 const seen = {};
 
-function seg(id, vals, cur, cb, label) {
-  $(id).innerHTML = vals.map((v) => `<button data-v="${v}" aria-pressed="${String(v) === String(cur)}">${label ? label(v) : v}</button>`).join('');
-  $(id).querySelectorAll('button').forEach((b) => b.onclick = () => { $(id).querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); cb(b.dataset.v); });
-}
 
 /* ---------- mark counting & families ---------- */
 const TONE = new Set([0x300, 0x301, 0x304]), DOT = new Set([0x323]), COUNTED = new Set([0x300, 0x301, 0x304, 0x323]);
@@ -506,6 +503,7 @@ function buildClipList() {
 seg('sideGrpSeg', ['group', 'cat'], sideMode, (v) => { sideMode = v; buildClipList(); drawClip(); }, (v) => (v === 'group' ? 'Language groups' : 'Historical'));
 seg('hlSeg', ['all', 'tone', 'dot'], hl, (v) => { hl = v; drawClip(); }, (v) => ({ all: 'all marks', tone: 'tone only', dot: 'dot-below only' }[v]));
 buildClipList();
+if (window.mlViz) window.mlViz.keep('clipList', () => cur, (v) => { if (ROWS.some((r) => r.id === v)) { cur = v; drawClip(); } });
 
 function drawClip() {
   const r = ROWS.find((x) => x.id === cur) || ROWS[0];
@@ -912,6 +910,10 @@ function initOwn() {
   const set = (gt, out) => { $('ownRef').value = gt; $('ownOut').value = out; drawOwn(); };
   $('ownEx').querySelectorAll('button').forEach((b) => { b.onclick = () => { const r = ROWS.find((x) => String(x.id) === b.dataset.v); if (r) set(r.gt, r.out); else set(...OWN_VI); }; });
   $('ownFam').querySelectorAll('button').forEach((b) => { b.onclick = () => { $('ownFam').querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); ownFam = b.dataset.v; drawOwn(); }; });
+  if (window.mlViz) window.mlViz.keep('ownEx', () => {
+    const now = (gt, out) => gt === $('ownRef').value && out === $('ownOut').value, r = ROWS.find((x) => (x.id === 8 || x.id === 10) && now(x.gt, x.out));
+    return r ? String(r.id) : now(...OWN_VI) ? 'vi' : '';
+  }, (v) => [...$('ownEx').children].find((b) => b.dataset.v === v)?.click());
   $('ownClear').onclick = () => { set('', ''); $('ownRef').focus(); };
   $('ownRef').oninput = $('ownOut').oninput = drawOwn;
   const first = ROWS.find((x) => x.id === 8); set(first.gt, first.out);
