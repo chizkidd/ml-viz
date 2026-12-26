@@ -196,16 +196,13 @@ const D = /*__DATA__*/;
 (function () {
 'use strict';
 const $ = (id) => document.getElementById(id), T = window.TT;
+const { kpi, seg } = window.mlCharts;
 const fmt = (x) => Number(x).toLocaleString('en-US');
 const pct = (x, d = 0) => (100 * x).toFixed(d) + '%';
 const esc = (s) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-const kpi = (cls, v, l) => `<div class="kpi ${cls || ''}"><div class="v">${v}</div><div class="l">${l}</div></div>`;
 const plural = (n, w) => `${fmt(n)} ${w}${n === 1 ? '' : 's'}`;
 const LANG = { ibo: 'Igbo', yor: 'Yoruba' }, FORM = { nfc: 'composed', nfd: 'decomposed', notone: 'no tone marks', none: 'no marks' };
 if (window.mlViz) { window.mlViz.initTheme('themeBtn'); window.mlViz.initTabs({ slugs: { p1: 'codes', p2: 'matching', p3: 'tokens', p4: 'removing' } }); }
-function seg(id, set) {
-  $(id).querySelectorAll('button').forEach((b) => { b.onclick = () => { $(id).querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); set(b.dataset.v); }; });
-}
 const chip = (c) => `<span class="cp${c.mark ? ' m' : ''}" title="${esc(c.name)}"><b>${c.c === ' ' ? 'space' : esc(c.show)}</b><span>${c.hex}</span></span>`;
 
 /* ---------- 1. one letter, many codes ---------- */

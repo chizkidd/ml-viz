@@ -54,7 +54,7 @@ const fnChunk = scriptMatch[0]
   .replace(/\ndrawClip\(\);[\s\S]*$/, '\nwindow.__ig.totFam = totFam; window.__ig.MET = MET;\n})();');
 
 const sandbox = {
-  window: {},
+  window: { mlCharts: require('../../shared/charts.js') },
   document: { getElementById: () => ({ innerHTML: '', querySelectorAll: () => [], dataset: {} }) },
 };
 vm.runInNewContext(fnChunk, sandbox);

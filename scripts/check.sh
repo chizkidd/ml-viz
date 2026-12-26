@@ -40,6 +40,9 @@ if [ "${1:-}" = "--check-clean" ]; then
     tone-marks-in-text/index.html
 fi
 
+echo "==> Running shared chart tests"
+node shared/tests/test_charts.js
+
 echo "==> Running inference-playground tests"
 node inference-playground/tests/test_sim.js
 

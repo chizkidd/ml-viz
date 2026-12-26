@@ -124,7 +124,7 @@
         <div class="ctl" style="min-width:auto"><label>Runs averaged</label><div class="seg" id="s2Runs"></div></div>
         <div class="ctl" style="min-width:auto"><label>Episodes</label><div class="seg" id="s2Eps"></div></div>
         <button class="btn" id="b2Seed" type="button">New seed</button>
-        <span class="small" id="msg2"></span>
+        <span class="small" id="msg2" data-nolink></span>
       </div>
     </div>
 
@@ -243,23 +243,13 @@
 'use strict';
 const S = window.PGSIM;
 const $ = (id) => document.getElementById(id);
-const kpi = (cls, v, l) => `<div class="kpi ${cls || ''}"><div class="v">${v}</div><div class="l">${l}</div></div>`;
+const { kpi, seg } = window.mlCharts;
 const fmt = (x, d) => (!isFinite(x) ? '&minus;&infin;' : x.toFixed(d == null ? 2 : d));
 const fmtSci = (x) => (!isFinite(x) ? '—' : Math.abs(x) >= 1e4 || (Math.abs(x) < 1e-2 && x !== 0) ? x.toExponential(1) : x.toFixed(Math.abs(x) >= 100 ? 0 : 1));
 
 if (window.mlViz) window.mlViz.initTheme('themeBtn');
 const seen = {};
 
-function seg(id, vals, cur, cb, label) {
-  const el = $(id);
-  el.innerHTML = vals.map((v) => `<button type="button" data-v="${v}" aria-pressed="${String(v) === String(cur)}">${label ? label(v) : v}</button>`).join('');
-  el.querySelectorAll('button').forEach((b) => {
-    b.onclick = () => {
-      el.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
-      cb(b.dataset.v);
-    };
-  });
-}
 function setSegActive(id, val) {
   const el = $(id);
   if (!el) return;
@@ -543,6 +533,7 @@ seg('s2Aw', AW_POWS, P2.awPow, (v) => { P2.awPow = +v; runTab2(true); }, (v) => 
 seg('s2Runs', [20, 25, 50], P2.runs, (v) => { P2.runs = +v; runTab2(true); });
 seg('s2Eps', [500, 1000], P2.episodes, (v) => { P2.episodes = +v; runTab2(true); });
 $('b2Seed').onclick = () => { P2.seed += 7; runTab2(true); };
+if (window.mlViz) window.mlViz.keep('b2Seed', () => P2.seed, (v) => { P2.seed = v; runTab2(true); });
 
 function smoothSeries(arr, win) {
   const n = arr.length, out = new Array(n);
@@ -818,6 +809,10 @@ $('b3Step').onclick = () => { stopPlay3(); stepTrace3(); };
 $('b3Play').onclick = playTrace3;
 $('b3Fin').onclick = () => { stopPlay3(); trStep = tr3.steps; drawTrace3(); };
 $('b3NewEp').onclick = () => { P3.traceSeed += 11; buildTrace3(); };
+if (window.mlViz) {
+  window.mlViz.keep('b3Seed', () => P3.seed, (v) => { P3.seed = v; runTab3(); });
+  window.mlViz.keep('b3NewEp', () => P3.traceSeed, (v) => { P3.traceSeed = v; buildTrace3(); });
+}
 
 function drawTrace3() {
   if (!tr3) return;

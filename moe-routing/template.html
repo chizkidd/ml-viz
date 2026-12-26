@@ -269,34 +269,12 @@
   'use strict';
   const S = window.MOESIM;
   const $ = (id) => document.getElementById(id);
+  const { kpi, seg } = window.mlCharts;
   const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
   if (window.mlViz) window.mlViz.initTheme('themeBtn');
 
-  function seg(id, items, cur, onChange, labelFn) {
-    const el = $(id);
-    function render(val) {
-      el.innerHTML = items.map((v) => {
-        const lbl = labelFn ? labelFn(v) : String(v);
-        const on = String(v) === String(val);
-        return `<button type="button" data-v="${esc(v)}" aria-pressed="${on}">${esc(lbl)}</button>`;
-      }).join('');
-      el.querySelectorAll('button').forEach((b) => {
-        b.onclick = () => {
-          const raw = b.dataset.v;
-          const match = items.find((x) => String(x) === raw);
-          render(match);
-          onChange(match);
-        };
-      });
-    }
-    render(cur);
-    return { set: render };
-  }
 
-  function kpi(cls, v, l) {
-    return `<div class="kpi ${cls}"><div class="v">${v}</div><div class="l">${l}</div></div>`;
-  }
 
   /* =========================================================
      TAB 1: TOP-K ROUTING & CAPACITY BUFFERS
@@ -325,6 +303,7 @@
   $('rTemp').oninput = (e) => { P1.temp = +e.target.value; $('vTemp').textContent = P1.temp.toFixed(2); drawTab1(); };
 
   $('bBatch').onclick = () => { P1.seed += 1; drawTab1(); };
+  if (window.mlViz) window.mlViz.keep('bBatch', () => P1.seed, (v) => { P1.seed = v; drawTab1(); });
   $('bBal1').onclick = () => {
     P1.skew = 0.0; P1.temp = 1.0; P1.capacityFactor = 1.25; P1.dropless = false;
     $('rSkew').value = '0'; $('vSkew').textContent = '0.00';
@@ -507,6 +486,7 @@
   $('rAlpha').oninput = (e) => { P2.alphaAux = +e.target.value; $('vAlpha').textContent = P2.alphaAux.toFixed(2); drawTab2(); };
   $('rGamma').oninput = (e) => { P2.biasGamma = +e.target.value; $('vGamma').textContent = P2.biasGamma.toFixed(3); drawTab2(); };
   $('bSeed2').onclick = () => { P2.seed += 1; drawTab2(); };
+  if (window.mlViz) window.mlViz.keep('bSeed2', () => P2.seed, (v) => { P2.seed = v; drawTab2(); });
   $('bHighAlpha').onclick = () => {
     P2.alphaAux = 0.22; P2.mode = 'aux';
     $('rAlpha').value = '0.22'; $('vAlpha').textContent = '0.22';

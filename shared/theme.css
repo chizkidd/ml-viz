@@ -81,6 +81,8 @@ a { color: var(--accent); }
 .topbar a:hover { color: var(--ink); }
 .topbar .sp { flex: 1; }
 .topbar button { font: inherit; }
+.topbar a, .topbar button { white-space: nowrap; }
+.topbar .pair { display: inline-flex; gap: 12px; }
 
 h1 { font-size: clamp(1.7rem, 4.5vw, 2.5rem); line-height: 1.12; margin: 18px 0 8px; letter-spacing: -.02em; }
 h2 { font-size: 1.15rem; margin: 0 0 4px; letter-spacing: -.01em; }
@@ -204,6 +206,7 @@ audio.clip-audio { width: 100%; height: 38px; margin-top: 8px; border-radius: 9p
 /* mobile layout & touch target polish */
 @media (max-width: 640px) {
   .wrap { padding: 0 12px 48px; }
+  .topbar { flex-wrap: wrap; justify-content: flex-end; gap: 8px 12px; }
   .card { padding: 13px; border-radius: 12px; }
   .tab { padding: 9px 13px; font-size: 13px; }
   .seg button { padding: 9px 11px; min-height: 38px; }
