@@ -21,6 +21,7 @@ python3 muon-optimizers/build.py
 python3 moe-routing/build.py
 python3 diffusion-sampling/build.py
 python3 qlora/build.py
+python3 gpt2-lab/build.py
 python3 masked-autoencoder/build.py
 python3 tone-marks-in-text/build.py
 
@@ -36,6 +37,7 @@ if [ "${1:-}" = "--check-clean" ]; then
     moe-routing/index.html \
     diffusion-sampling/index.html \
     qlora/index.html \
+    gpt2-lab/index.html \
     masked-autoencoder/index.html \
     tone-marks-in-text/index.html
 fi
@@ -66,6 +68,9 @@ node moe-routing/tests/test_moe.js
 
 echo "==> Running diffusion-sampling tests"
 node diffusion-sampling/tests/test_diffusion.js
+
+echo "==> Running gpt2-lab tests"
+node gpt2-lab/tests/test_gpt2.js
 
 echo "==> Running qlora tests"
 node qlora/tests/test_qlora.js

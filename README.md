@@ -8,6 +8,7 @@ Interactive explainers for ML, RL, optimization, architectures, speech, and LLM 
 | `speculative-decoding/` | Token-by-token draft/verify/rollback, the exact speedup law `E[tokens]/(k·c + v)`, and real T4 measurements from [mini-vllm](https://github.com/chizkidd/mini-vllm) Stages 6–11 showing why int8 and speculation fail to multiply. | ready |
 | `flashattention-tiling/` | Tile-by-tile FlashAttention with online softmax, verified against naive attention in the browser. Single file. | ready |
 | `diffusion-sampling/` | DDPM vs DDIM from the same noise with an exact 2D noise predictor, step count and spacing, the noise schedule, classifier-free guidance, FID/IS measured on a CIFAR-10 model from [ddpm-ddim](https://github.com/chizkidd/ddpm-ddim), and an SDE tab (VP, sub-VP and VE noise, random vs ODE sampling, a trained sub-VP model) from [score-sde](https://github.com/chizkidd/score-sde). | ready |
+| `gpt2-lab/` | A real GPT-2 124M run on TinyStories (loss, learning rate and saved stories by step), temperature and top-k on a tiny word-counting model, and parameter counts for the four GPT-2 sizes, from [gpt2-tinystories](https://github.com/chizkidd/gpt2-tinystories). | ready |
 | `qlora/` | NF4 rounding against evenly spaced levels, low-rank updates, a memory calculator for four Llama sizes, and a real Llama 3.2 3B run (held-out loss, overfitting by pass, before/after answers) from [qlora](https://github.com/chizkidd/qlora). | ready |
 | `masked-autoencoder/` | Real ViT-B reconstructions of CIFAR-10 images with 10% to 90% hidden, against a no-learning baseline, what the pictures borrow from the answer, encoder/decoder cost by masking ratio, and accuracy against GPU hours from [masked-autoencoder](https://github.com/chizkidd/masked-autoencoder). | ready |
 | `moe-routing/` | Sparse top-k routing &amp; capacity overflow (dropped tokens), router collapse vs Switch aux loss vs DeepSeek-V3 aux-loss-free bias, and active vs total serving memory roofline. | ready |
@@ -33,7 +34,7 @@ Every page loads three shared files through relative links, so keep the folder l
 ## Build & verify everything
 
 ```bash
-sh scripts/check.sh                # rebuilds all pages and runs all 13 test suites
+sh scripts/check.sh                # rebuilds all pages and runs all 14 test suites
 sh scripts/check.sh --check-clean  # also fails if generated index.html drifted (run in CI)
 ```
 
@@ -51,8 +52,9 @@ This opens every page in a real browser (light, dark and phone width), presses e
 - **`inference-playground/`**: `python3 inference-playground/extract_data.py /path/to/mini-vllm/results > inference-playground/data.json && python3 inference-playground/build.py`
 - **`speculative-decoding/`**: `python3 speculative-decoding/extract_data.py /path/to/mini-vllm/results > speculative-decoding/data.json && python3 speculative-decoding/build.py`
 - **`diffusion-sampling/`** (needs `pillow`): `python3 diffusion-sampling/extract_data.py /path/to/ddpm-ddim /path/to/score-sde > diffusion-sampling/data.json && python3 diffusion-sampling/build.py`
+- **`gpt2-lab/`**: `python3 gpt2-lab/extract_data.py /path/to/gpt2-tinystories > gpt2-lab/data.json && python3 gpt2-lab/build.py`
 - **`qlora/`**: `python3 qlora/extract_data.py /path/to/qlora > qlora/data.json && python3 qlora/build.py`
-- **`masked-autoencoder/`** (needs `numpy` and `pillow`): `python3 masked-autoencoder/extract_data.py /path/to/masked-autoencoder /path/to/mask-ratio-pictures > masked-autoencoder/data.json && python3 masked-autoencoder/build.py`
+- **`masked-autoencoder/`** (needs `numpy` and `pillow`): `python3 masked-autoencoder/extract_data.py /path/to/masked-autoencoder /path/to/masked-autoencoder/results > masked-autoencoder/data.json && python3 masked-autoencoder/build.py`
 - **`igbo-tone-loss/`**: `python3 igbo-tone-loss/extract_data.py /path/to/igbo-asr-tonal-evaluation-research > igbo-tone-loss/data.json && python3 igbo-tone-loss/build.py`
 - **`tone-marks-in-text/`**: `python3 tone-marks-in-text/extract_data.py /path/to/flores200_dataset > tone-marks-in-text/data.json && python3 tone-marks-in-text/build.py` (the script lists the download and the pinned packages)
 

@@ -41,7 +41,7 @@
   <h2 class="all" id="paths">Where to start</h2>
   <div class="card paths">
     <div class="path"><h3>Serving a language model</h3><ol><li><a href="flashattention-tiling/">FlashAttention tiling</a>: compute attention without storing the whole matrix</li><li><a href="inference-playground/">Inference Playground</a>: run many requests at once and find the bottleneck</li><li><a href="speculative-decoding/">Speculative Decoding &amp; Int8</a>: guess tokens ahead, and see why int8 does not add to it</li></ol></div>
-    <div class="path"><h3>Building and training a model</h3><ol><li><a href="moe-routing/">Mixture-of-Experts Routing</a>: use only part of a large model for each token</li><li><a href="muon-optimizers/">Muon &amp; MuonClip</a>: how the weights are updated</li><li><a href="qlora/">QLoRA</a>: fine-tune a model on one GPU</li></ol></div>
+    <div class="path"><h3>Building and training a model</h3><ol><li><a href="gpt2-lab/">GPT-2 Lab</a>: train a small GPT-2 from nothing and watch it learn to write</li><li><a href="moe-routing/">Mixture-of-Experts Routing</a>: use only part of a large model for each token</li><li><a href="muon-optimizers/">Muon &amp; MuonClip</a>: how the weights are updated</li><li><a href="qlora/">QLoRA</a>: fine-tune a model on one GPU</li></ol></div>
     <div class="path"><h3>Learning from images</h3><ol><li><a href="masked-autoencoder/">Masked Autoencoders</a>: learn what images look like by filling gaps</li><li><a href="diffusion-sampling/">Diffusion Sampling</a>: make new images from noise</li></ol></div>
     <div class="path"><h3>Igbo speech and text</h3><ol><li><a href="igbo-tone-loss/">Igbo tone-loss explorer</a>: what a speech model does to tone marks</li><li><a href="tone-marks-in-text/">How Tone Marks Break Text</a>: how the same marks trip up search, scoring and tokenizers</li></ol></div>
     <div class="path"><h3>Reinforcement learning</h3><ol><li><a href="td-lambda/">TD(λ) and the deadly triad</a>: learn how good each state is</li><li><a href="policy-gradients/">Policy Gradients</a>: learn what to do directly</li></ol></div>
@@ -67,6 +67,11 @@
     <a class="card vcard" href="diffusion-sampling/">
       <div class="tag">Generative models</div><h2>Diffusion Sampling: DDPM vs DDIM</h2>
       <p>Send the same noise through both samplers, change the step count and spacing, push classifier-free guidance too far, and compare with FID measured on a CIFAR-10 model trained from scratch. Then see both as two ways to run one noise equation backwards.</p>
+      <span class="badge measured">measured</span> <span class="badge simulated">computed live</span>
+    </a>
+    <a class="card vcard" href="gpt2-lab/">
+      <div class="tag">Language models</div><h2>GPT-2 Lab: From Noise to Stories</h2>
+      <p>Follow a 124M GPT-2 from its first guesses to finished children's stories. Then draw next words from a tiny model of your own, and see where the parameters are.</p>
       <span class="badge measured">measured</span> <span class="badge simulated">computed live</span>
     </a>
     <a class="card vcard" href="qlora/">
