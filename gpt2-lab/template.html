@@ -1,0 +1,205 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GPT-2 Lab: From Noise to Stories</title>
+<meta name="description" content="Follow a 124M-parameter GPT-2 as it learns to write children's stories, pick next words with a tiny model in your browser, and see where the parameters are.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="GPT-2 Lab: From Noise to Stories — ml-viz">
+<meta property="og:description" content="A real GPT-2 trained from scratch on children's stories, with its loss and saved samples, next to a tiny model you can sample from.">
+<meta property="og:url" content="https://chizkidd.github.io/ml-viz/gpt2-lab/">
+<!--share:start-->
+<meta property="og:image" content="https://chizkidd.github.io/ml-viz/shared/previews/gpt2-lab.png?v=21db7c88">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="GPT-2 Lab: A GPT-2 trained from scratch, from noise to stories">
+<meta name="twitter:card" content="summary_large_image">
+<!--share:end-->
+<!--__THEME__-->
+<style>
+  .story { white-space: pre-line; overflow-wrap: anywhere; background: var(--surface-2); border-radius: 10px; padding: 14px; line-height: 1.6; }
+  .wbar { display: grid; grid-template-columns: 80px minmax(0, 1fr) 84px; gap: 10px; align-items: center; margin: 5px 0; font-size: .9rem; }
+  .wbar i { display: block; height: 18px; border-radius: 4px; background: var(--c-b); }
+  .wbar .n { font-family: var(--mono); font-size: .82rem; text-align: right; }
+  #gText mark { background: var(--surface); color: inherit; outline: 1px solid var(--c-b); border-radius: 4px; padding: 0 3px; }
+</style>
+<!--__UI__-->
+</head>
+<body>
+<div class="wrap">
+  <div class="topbar">
+    <a href="../">&larr; ml-viz</a>
+    <span class="sp"></span>
+    <a href="https://github.com/chizkidd/gpt2-tinystories" target="_blank" rel="noopener">gpt2-tinystories repo</a>
+    <button class="btn" id="themeBtn" type="button" aria-label="Toggle dark mode">Theme</button>
+  </div>
+  <h1>GPT-2 Lab: From Noise to Stories</h1>
+  <p class="lede">A language model does one thing: guess the next piece of text. This page follows <a href="https://github.com/chizkidd/gpt2-tinystories" target="_blank" rel="noopener">my own run</a>, a GPT-2 with 124 million parameters trained from scratch on children's stories, then shows how guesses become text and where all those parameters go.</p>
+
+  <div class="tabs" role="tablist" id="tabs">
+    <button class="tab" role="tab" aria-selected="true" data-p="p1">1. Watch it learn</button>
+    <button class="tab" role="tab" aria-selected="false" data-p="p2">2. Pick the next word</button>
+    <button class="tab" role="tab" aria-selected="false" data-p="p3">3. Count the parameters</button>
+  </div>
+
+  <section class="panel" id="p1">
+    <div class="card">
+      <h2>Loss and stories as training goes on <span class="badge measured">measured</span></h2>
+      <div class="small">GPT-2 reads tokens, which are words or pieces of words. Loss says how surprised it is by the next one, and lower is better. Validation text is kept out of training. It was checked every 500 steps.</div>
+      <div class="controls" style="margin-top:12px">
+        <div class="ctl" style="min-width:min(420px,100%)"><label for="lStep">Training step <span class="val" id="vStep"></span></label><input type="range" id="lStep" min="500" max="20000" step="500" value="1000"></div>
+        <div class="ctl" style="min-width:auto"><label>Jump to a saved story</label><div style="display:flex;gap:8px;flex-wrap:wrap" id="lJump"></div></div>
+      </div>
+      <svg class="chart" id="lChart" role="img" aria-label="Training and validation loss by step"></svg>
+      <div class="legend"><span><i style="background:var(--c-c)"></i>training loss</span><span><i style="background:var(--c-b)"></i>validation loss</span></div>
+      <div class="grid kpis" id="lKpi" style="margin-top:12px"></div>
+      <div class="callout" id="lNote" style="margin-top:12px"></div>
+    </div>
+    <div class="card">
+      <h2 id="sHead"></h2>
+      <div class="small">Unedited output. Each is the first story in the sample saved at that step, from the prompt "Once upon a time" at temperature 0.8. Only three samples were published.</div>
+      <div class="story" id="sText" style="margin-top:10px"></div>
+      <div class="callout" id="sNote" style="margin-top:10px"></div>
+    </div>
+    <div class="card">
+      <h2>How big a step to take <span class="badge published">formula</span></h2>
+      <div class="small">The learning rate sets how far the parameters move at each step. It climbs for 500 steps, then follows half a cosine wave down to a tenth of its peak. The dots are from the training log.</div>
+      <svg class="chart" id="rChart" role="img" aria-label="Learning rate by step, formula and log"></svg>
+    </div>
+  </section>
+
+  <section class="panel" id="p2" hidden>
+    <div class="card">
+      <h2>One word at a time <span class="badge simulated">computed live</span></h2>
+      <div class="small"><b>This is not GPT-2.</b> It is a tiny stand-in that counted which word follows which in the three story samples from tab 1. The last part is the same as in GPT-2: scores become chances, and one word is drawn.</div>
+      <div class="controls" style="margin-top:12px">
+        <div class="ctl"><label for="gT">Temperature <span class="val" id="vT"></span></label><input type="range" id="gT" min="0.1" max="2" step="0.1" value="1"></div>
+        <div class="ctl" style="min-width:auto"><label>Choose from</label><div class="seg" id="gK"><button data-v="0" aria-pressed="true" type="button">Every word</button><button data-v="3" aria-pressed="false" type="button">Top 3</button><button data-v="1" aria-pressed="false" type="button">Top 1</button></div></div>
+        <div class="ctl" style="min-width:auto"><label>Words it looks back</label><div class="seg" id="gN"><button data-v="1" aria-pressed="true" type="button">1</button><button data-v="2" aria-pressed="false" type="button">2</button><button data-v="3" aria-pressed="false" type="button">3</button></div></div>
+        <div class="ctl" style="min-width:auto"><label>&nbsp;</label><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn primary" id="gNext" type="button">Next word</button><button class="btn" id="gMore" type="button">20 more</button><button class="btn" id="gSeed" type="button">New story</button></div></div>
+      </div>
+      <div class="story" id="gText" aria-live="polite"></div>
+      <h3 id="gHead" style="margin-top:14px"></h3>
+      <div id="gBars"></div>
+      <div class="grid kpis" id="gKpi" style="margin-top:12px"></div>
+      <div class="callout" id="gNote" style="margin-top:12px"></div>
+    </div>
+  </section>
+
+  <section class="panel" id="p3" hidden>
+    <div class="card">
+      <h2>Where the parameters are <span class="badge published">from the shapes</span></h2>
+      <div class="small">GPT-2 came in four sizes with the same design. Pick one, or set your own.</div>
+      <div class="controls" style="margin-top:12px">
+        <div class="ctl" style="min-width:auto"><label>Size</label><div class="seg" id="cSize"></div></div>
+        <div class="ctl"><label for="cL">Blocks <span class="val" id="vL"></span></label><input type="range" id="cL" min="1" max="48" value="12"></div>
+        <div class="ctl"><label for="cD">Width <span class="val" id="vD"></span></label><input type="range" id="cD" min="64" max="1600" step="64" value="768"></div>
+      </div>
+      <svg class="chart" id="cChart" role="img" aria-label="Parameters by part"></svg>
+      <div class="grid kpis" id="cKpi" style="margin-top:12px"></div>
+      <div class="callout" id="cNote" style="margin-top:12px"></div>
+    </div>
+  </section>
+
+<!--site:start-->
+  <nav class="next" aria-label="Learning path"><span class="where">Path: <b>Building and training a model</b>, 1 of 4</span> <a href="../moe-routing/">Next: Mixture-of-Experts Routing &rarr;</a></nav>
+  <section class="src" aria-labelledby="srcH">
+    <h2 id="srcH">Where this came from</h2>
+    <dl>
+      <dt>Data</dt><dd>Losses and stories from <a href="https://github.com/chizkidd/gpt2-tinystories/tree/59a4529/results" target="_blank" rel="noopener">gpt2-tinystories at <span class="mono">59a4529</span></a>, 25 December 2026. The next-word model is computed in your browser from those stories.</dd>
+      <dt>Hardware</dt><dd>One L4 GPU, about 12.2 hours of training.</dd>
+      <dt>Runs</dt><dd>One training run. Validation loss is an average over 50 random batches, about 0.4 million of the 5.5 million validation tokens.</dd>
+      <dt>Check</dt><dd><a href="https://github.com/chizkidd/ml-viz/blob/main/gpt2-lab/extract_data.py" target="_blank" rel="noopener">The extraction script</a> on that commit gives this page's data exactly. <a href="https://github.com/chizkidd/ml-viz/blob/main/gpt2-lab/tests/test_gpt2.js" target="_blank" rel="noopener">See the tests.</a></dd>
+    </dl>
+  </section>
+<!--site:end-->
+  <footer class="site">Results and stories from <a href="https://github.com/chizkidd/gpt2-tinystories" target="_blank" rel="noopener">chizkidd/gpt2-tinystories</a>, one run. Model: Radford et al., <a href="https://cdn.openai.com/better-language-models/language_models_are_unsupervised_multitask_learners.pdf" target="_blank" rel="noopener">Language Models are Unsupervised Multitask Learners</a>. Data: Eldan and Li, <a href="https://arxiv.org/abs/2305.07759" target="_blank" rel="noopener">TinyStories</a>.</footer>
+</div>
+<script>
+/*__SIM__*/
+</script>
+<script>
+const D = /*__DATA__*/;
+(function () {
+'use strict';
+const $ = (id) => document.getElementById(id);
+const { fmt, kpi, seg, barChart, lineChart } = window.mlCharts;
+const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+if (window.mlViz) window.mlViz.initTheme('themeBtn');
+
+/* ---------- 1. the run ---------- */
+const SAVED = Object.keys(D.stories).map(Number), LOSS = new Map(D.val), LAST = D.val[D.val.length - 1], PER = D.tokens / 20000;
+const SAY = {
+  1000: 'The sentences are mostly grammatical already, but the story does not hold together: the carrot is hungry, then lonely, and the girl writes her favourite stories to the garden.',
+  6000: 'People now keep their names and answer each other, and the story ends. The logic still slips: "Tom thought Sue would be sad if she was sad."',
+  20000: 'One scene, the same characters throughout, and a proper ending. It is still odd in places: a rope with a bird on it turns into a swing.' };
+function drawLearn() {
+  const s = +$('lStep').value, v = LOSS.get(s), got = SAVED.filter((n) => n <= s).pop(), left = v - LAST[1];
+  $('vStep').textContent = fmt(s, 0);
+  lineChart($('lChart'), [{ name: '', color: 'var(--c-c)', nodots: true, width: 1.4, pts: D.train.filter((r) => r[1] <= 4).map((r) => [r[0], r[1]]) }, { name: '', color: 'var(--c-b)', nodots: true, pts: D.val }], { h: 300, xr: [0, 20000], yr: [0.8, 4], xticks: [0, 5000, 10000, 15000, 20000], xTitle: 'training step', yTitle: 'loss', yfmt: (y) => fmt(y, 1),
+    extra: ({ sx, m, h }) => SAVED.map((n) => `<line x1="${sx(n)}" x2="${sx(n)}" y1="${m.t}" y2="${h - m.b}" stroke="var(--muted)" stroke-dasharray="3 4"/><text x="${sx(n) + (n === 20000 ? -6 : 6)}" y="${m.t + 12}" text-anchor="${n === 20000 ? 'end' : 'start'}">story saved</text>`).join(''),
+    overlay: ({ sx, sy }) => `<circle cx="${sx(s)}" cy="${sy(v)}" r="7" fill="var(--c-b)" stroke="var(--surface)" stroke-width="2"/>` });
+  $('lKpi').innerHTML = kpi('b', v.toFixed(3), 'validation loss') + kpi('', fmt(Math.exp(v), 1), 'equally likely tokens it is torn between (perplexity)') + kpi('', `${fmt(s * PER / 1e6, 0)} million`, 'tokens read so far') + kpi('c', `${fmt(s * PER / D.tok_s / 3600, 1)} h`, 'training time so far, at the typical speed');
+  $('lNote').innerHTML = `Before training it is guessing among all ${fmt(LAB.VOCAB, 0)} tokens, and the first training loss was <b>${D.train[0][1].toFixed(1)}</b> (off the top of this chart). ` + (left > 0 ? `By step ${fmt(s, 0)} validation loss is down to <b>${v.toFixed(2)}</b>. The remaining ${fmt(20000 - s, 0)} steps took off another <b>${left.toFixed(2)}</b>.` : `It ended at <b>${v.toFixed(2)}</b>. Half of the run, from step 10,000, went on the last ${(LOSS.get(10000) - v).toFixed(2)}. Validation loss was still falling slowly, so there is no sign here that it had started to memorise.`);
+  $('lJump').querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(+b.dataset.n === s)));
+  $('sHead').innerHTML = got ? `What it wrote at step ${fmt(got, 0)} <span class="badge measured">real output</span>` : 'No story saved yet';
+  $('sText').textContent = got ? D.stories[got].split('\n\n')[0] : 'The first sample was saved at step 1,000.';
+  $('sNote').hidden = !got; if (got) $('sNote').textContent = SAY[got] + ' One story per step shows the style. It is not a measurement of quality.';
+}
+$('lJump').innerHTML = SAVED.map((n) => `<button class="btn" type="button" data-n="${n}">${fmt(n, 0)}</button>`).join('');
+$('lJump').querySelectorAll('button').forEach((b) => { b.onclick = () => { $('lStep').value = b.dataset.n; $('lStep').dispatchEvent(new Event('input', { bubbles: true })); }; });
+$('lStep').addEventListener('input', drawLearn);
+{ const at = Array.from({ length: 201 }, (_, i) => i * 100).concat(500).sort((a, b) => a - b), k = 1e4;
+  lineChart($('rChart'), [{ name: '', color: 'var(--c-b)', nodots: true, pts: at.map((s) => [s, LAB.lr(s) * k]) }], { h: 220, xr: [0, 20000], yr: [0, 7], xticks: [0, 5000, 10000, 15000, 20000], xTitle: 'training step', yTitle: 'learning rate, in ten-thousandths', yfmt: (y) => fmt(y, 0),
+    overlay: ({ sx, sy }) => D.train.filter((_, i) => i % 20 === 0).map((r) => `<circle cx="${sx(r[0])}" cy="${sy(r[2] * k)}" r="3.4" fill="var(--c-c)"><title>step ${fmt(r[0], 0)}: ${fmt(r[2] * k, 2)}</title></circle>`).join('') }); }
+
+/* ---------- 2. sampling ---------- */
+const TEXTS = Object.values(D.stories), START = ['Once', 'upon', 'a', 'time'], TABLE = {}, MAX = 120;
+let topK = 0, back = 1, seed = 1, added = 6;
+const table = (n) => TABLE[n] || (TABLE[n] = LAB.countNext(TEXTS, n));
+function drawPick() {
+  const T = table(back), t = +$('gT').value, w = LAB.generate(T, back, START, START.length + added, t, topK, seed), key = w.slice(-back).join(' '), o = LAB.options(T, key, t, topK), plain = LAB.options(T, key, 1, 0), stuck = !o.length, full = added >= MAX;
+  $('vT').textContent = t.toFixed(1);
+  $('gText').innerHTML = esc(LAB.join(w.slice(0, -back))) + (/[.,!?]/.test(w[w.length - back]) ? '' : ' ') + `<mark>${esc(LAB.join(w.slice(-back)))}</mark>`;
+  $('gHead').textContent = stuck ? 'Nothing follows here' : `After "${LAB.join(w.slice(-back))}", the next word could be`;
+  const show = o.slice(0, 8), rest = o.slice(8), other = rest.reduce((a, x) => a + x.p, 0), row = (name, p, c) => `<div class="wbar"><span>${esc(name)}</span><span><i style="width:${100 * p}%"></i></span><span class="n" title="${c}">${fmt(100 * p, p < 0.1 ? 1 : 0)}%</span></div>`;
+  $('gBars').innerHTML = show.map((x) => row(x.word, x.p, `seen ${x.count} time${x.count > 1 ? 's' : ''}`)).join('') + (rest.length ? row(`${rest.length} more`, other, 'all other words together') : '');
+  $('gNext').disabled = $('gMore').disabled = stuck || full;
+  const only = [...T.values()].filter((m) => m.size === 1).length / T.size, copied = LAB.longestCopied(w, TEXTS);
+  $('gKpi').innerHTML = kpi('b', stuck ? 'none' : fmt(o.filter((x) => x.p > 0).length, 0), 'words it can pick from now') + kpi('', stuck ? 'n/a' : fmt(100 * plain[0].p, 0) + '%' + (o[0].p.toFixed(3) === plain[0].p.toFixed(3) ? '' : ` &rarr; ${fmt(100 * o[0].p, 0)}%`), 'chance of the top word, from plain counts and with your settings') + kpi('c', `${copied} of ${w.length}`, 'words in the longest stretch copied from the stories') + kpi('', fmt(100 * only, 0) + '%', `of ${back === 1 ? 'words' : back + '-word runs'} were only ever followed by one thing`);
+  $('gNote').innerHTML = (stuck ? '<b>It is stuck:</b> these words only appear at the end of a sample, so it has no count to go on. ' : full ? 'It stops at 120 words. ' : '') +
+    (topK === 1 ? 'Taking the top word every time means there is no chance left, so every new story is the same, and it often goes round in circles. ' : t < 0.6 ? 'A low temperature exaggerates the differences between scores, so the favourites win nearly every time. ' : t > 1.4 ? 'A high temperature flattens the differences, so rare words come up more often. ' : 'At temperature 1 the chances are simply the counts. ') +
+    (back === 1 ? 'Looking back one word, neighbouring words fit but the sentence wanders.' : `Looking back ${back} words reads better, but mostly because it is copying: there is so little text that most runs have only one possible next word.`) +
+    ` GPT-2 can look back over ${fmt(LAB.CONTEXT, 0)} tokens. It cannot count its way there, because nearly every long run of words is new. It has to learn scores that carry over to text it has never seen.`;
+}
+function initPick() {
+  $('gT').addEventListener('input', drawPick); seg('gK', (v) => { topK = +v; drawPick(); }); seg('gN', (v) => { back = +v; drawPick(); });
+  $('gNext').onclick = () => { added = Math.min(MAX, added + 1); drawPick(); }; $('gMore').onclick = () => { added = Math.min(MAX, added + 20); drawPick(); };
+  $('gSeed').onclick = () => { seed++; drawPick(); };
+  if (window.mlViz) { window.mlViz.keep('gNext', () => added, (v) => { added = Math.min(MAX, v); drawPick(); }); window.mlViz.keep('gSeed', () => seed, (v) => { seed = v; drawPick(); }); }
+  drawPick();
+}
+
+/* ---------- 3. parameters ---------- */
+function drawCount() {
+  const L = +$('cL').value, d = +$('cD').value, p = LAB.params(L, d), M = (v) => (v >= 1e9 ? fmt(v / 1e9, 2) + 'B' : v >= 1e7 ? fmt(v / 1e6, 0) + 'M' : fmt(v / 1e6, v < 1e5 ? 2 : 1) + 'M'), base = LAB.params(12, 768).total, block = p.attention + p.mlp;
+  $('vL').textContent = L; $('vD').textContent = d;
+  barChart($('cChart'), [['Token table', p.tokens, 'var(--c-c)'], ['Positions', p.positions, 'var(--c-d)'], ['Attention', p.attention, 'var(--c-a)'], ['Feed-forward', p.mlp, 'var(--c-b)'], ['Layer norms', p.norms, 'var(--muted)']].map(([label, v, color]) => ({ label, bars: [{ v: v / 1e6, color }] })), { w: 900, h: 270, yTitle: 'millions of parameters', fmtV: (v) => M(v * 1e6) });
+  $('cKpi').innerHTML = kpi('b', M(p.total), 'parameters in total') + kpi('', fmt(p.total / base, p.total < base ? 2 : 1) + 'x', 'the size of the model in this run') + kpi('', fmt(p.total * 4 / 1e9, 1) + ' GB', 'to store them at 32 bits each') + kpi('c', fmt(100 * block / p.total, 0) + '%', 'sit in the attention and feed-forward layers');
+  $('cNote').innerHTML = `The feed-forward layers hold about twice as many as attention at any size. Twice the blocks means twice the layer parameters, but twice the <b>width</b> means about four times as many. The token table has a row for each of ${fmt(LAB.VOCAB, 0)} tokens, ${p.tokens > block ? 'and in a model this small it outweighs all the layers together' : `${fmt(100 * p.tokens / p.total, 0)}% of the total here`}. The output layer reuses that table. Without the sharing, it would add another ${M(p.tokens)}.`;
+}
+function initCount() {
+  const S = LAB.SIZES, match = () => Object.keys(S).find((k) => S[k].L === +$('cL').value && S[k].d === +$('cD').value) || null;
+  const pick = seg('cSize', Object.keys(S), 'small', (v) => { $('cL').value = S[v].L; $('cD').value = S[v].d; drawCount(); }, (v) => S[v].name);
+  ['cL', 'cD'].forEach((i) => $(i).addEventListener('input', () => { pick.set(match()); drawCount(); })); drawCount();
+}
+
+/* ---------- boot ---------- */
+drawLearn();
+const inits = { p2: initPick, p3: initCount }, done = {};
+if (window.mlViz) window.mlViz.initTabs({ tablistId: 'tabs', slugs: { p1: 'learning', p2: 'next-word', p3: 'parameters' }, onSelect: (p) => { if (inits[p] && !done[p]) { done[p] = true; inits[p](); } } });
+})();
+</script>
+</body>
+</html>
