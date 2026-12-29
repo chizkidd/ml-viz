@@ -18,34 +18,17 @@
 <!--share:end-->
 <link rel="stylesheet" href="../shared/theme.css">
 <style>
-  .chart-wrap { overflow-x: auto; }
   .chart-wrap svg { min-width: 560px; }
-  .stepline { font: .86rem var(--mono); background: var(--surface-2); padding: 10px 12px; border-radius: 10px; line-height: 1.65; overflow-x: auto; margin-top: 10px; }
-  .stepline b { color: var(--ink); }
-  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
-  .pill { display: inline-block; font: 600 12px var(--sans); padding: 5px 10px; border-radius: 99px; border: 1px solid var(--line); color: var(--muted); background: var(--surface); }
-  .pill.on { border-color: var(--warn); color: var(--warn); background: color-mix(in srgb, var(--warn) 10%, transparent); }
-  .pill.bad { border-color: var(--bad); color: var(--bad); background: color-mix(in srgb, var(--bad) 10%, transparent); }
-  .pill.good { border-color: var(--good); color: var(--good); background: color-mix(in srgb, var(--good) 10%, transparent); }
-  .mt { margin-top: 12px; }
-  .split { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 14px; align-items: start; }
+  .split { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: var(--s-4); align-items: start; }
   @media (max-width: 860px) { .split { grid-template-columns: minmax(0, 1fr); } }
-  .split > * { min-width: 0; }
   #tbl2, #tbl3 { overflow-x: auto; }
-  table.t td.l, table.t th.l { text-align: left; }
-  table.t td.bad { color: var(--bad); font-weight: 700; }
-  table.t td.good { color: var(--good); font-weight: 700; }
   table.t tr.sel td { background: color-mix(in srgb, var(--accent) 10%, transparent); }
-  .legend i.line { height: 3px; width: 16px; border-radius: 2px; vertical-align: 3px; }
-  .ctl.wide { min-width: 200px; }
   svg.chart .ink { fill: var(--ink); }
   svg.chart .tick-true { stroke: var(--ink); stroke-width: 2.4; }
-  svg.chart text.num { font: 10px var(--mono); }
+  svg.chart text.num { font: var(--t-xs) var(--mono); }
   svg.chart text.on-fill { fill: var(--ink); }
-  .progress { height: 6px; border-radius: 4px; background: var(--surface-2); overflow: hidden; width: 160px; display: inline-block; vertical-align: middle; }
-  .progress > span { display: block; height: 100%; background: var(--accent); width: 0; }
-  ul.tight { margin: 6px 0 0; padding-left: 20px; }
-  ul.tight li { margin: 3px 0; }
+  ul.tight { margin: var(--s-2) 0 0; padding-left: 20px; }
+  ul.tight li { margin: var(--s-1) 0; }
 </style>
 <script src="../shared/ui.js"></script>
 <script src="../shared/charts.js"></script>
@@ -70,12 +53,12 @@
   <!-- ===== 1. CREDIT SPREADING ===== -->
   <section class="panel" id="p1">
     <div class="card">
-      <div class="small" style="margin-bottom:10px">A walker starts in the middle of 19 states and steps left or right. Falling off the left end pays &minus;1, off the right end pays +1, everything else pays 0 (undiscounted). The true value of each state runs from &minus;0.9 to +0.9. All estimates start at 0, so the first surprise happens at the very end of an episode.</div>
+      <div class="small">A walker starts in the middle of 19 states and steps left or right. Falling off the left end pays &minus;1, off the right end pays +1, everything else pays 0 (undiscounted). The true value of each state runs from &minus;0.9 to +0.9. All estimates start at 0, so the first surprise happens at the very end of an episode.</div>
       <div class="controls">
         <div class="ctl wide"><label for="rLam">lambda <span class="val" id="vLam">0.80</span></label><input type="range" id="rLam" min="0" max="1" step="0.05" value="0.8"></div>
         <div class="ctl wide"><label for="rAlp">step size alpha <span class="val" id="vAlp">0.30</span></label><input type="range" id="rAlp" min="0.05" max="0.5" step="0.05" value="0.3"></div>
-        <div class="ctl" style="min-width:auto"><label>Trace</label><div class="seg" id="sKind"></div></div>
-        <div class="ctl" style="min-width:auto"><label>Walk</label><div class="seg" id="sPol"></div></div>
+        <div class="ctl"><label>Trace</label><div class="seg" id="sKind"></div></div>
+        <div class="ctl"><label>Walk</label><div class="seg" id="sPol"></div></div>
       </div>
       <div class="row">
         <button class="btn" id="bNew" type="button">New episode</button>
@@ -102,10 +85,10 @@
   <!-- ===== 2. CHOOSING LAMBDA ===== -->
   <section class="panel" id="p2" hidden>
     <div class="card">
-      <div class="small" style="margin-bottom:10px">Same walk, now measuring how good the estimates are. For every (lambda, alpha) pair the error is the root-mean-square gap to the true values at the end of each of the first 10 episodes, averaged over many independent runs. Every curve sees the same random episodes, so differences between curves are not sampling luck. Errors are clipped at 1.0 (a run that blows up counts as 1.0).</div>
+      <div class="small">Same walk, now measuring how good the estimates are. For every (lambda, alpha) pair the error is the root-mean-square gap to the true values at the end of each of the first 10 episodes, averaged over many independent runs. Every curve sees the same random episodes, so differences between curves are not sampling luck. Errors are clipped at 1.0 (a run that blows up counts as 1.0).</div>
       <div class="controls">
-        <div class="ctl" style="min-width:auto"><label>Trace</label><div class="seg" id="sKind2"></div></div>
-        <div class="ctl" style="min-width:auto"><label>Runs averaged</label><div class="seg" id="sRuns"></div></div>
+        <div class="ctl"><label>Trace</label><div class="seg" id="sKind2"></div></div>
+        <div class="ctl"><label>Runs averaged</label><div class="seg" id="sRuns"></div></div>
         <button class="btn primary" id="bSweep" type="button">Run sweep</button>
         <span class="small" id="sweepMsg" data-nolink></span>
         <span class="progress" id="prog" hidden><span></span></span>
@@ -149,18 +132,18 @@
         <div class="chart-wrap"><svg class="chart" id="c3m" viewBox="0 0 380 150" style="min-width:320px" role="img" aria-label="Diagram of the seven-state Baird MDP"></svg></div>
       </div>
       <div class="controls mt">
-        <div class="ctl" style="min-width:auto"><label>Function approximation</label><div class="seg" id="tFa"></div></div>
-        <div class="ctl" style="min-width:auto"><label>Bootstrapping</label><div class="seg" id="tBoot"></div></div>
-        <div class="ctl" style="min-width:auto"><label>Training data</label><div class="seg" id="tDist"></div></div>
-        <div class="ctl" style="min-width:auto"><label>Algorithm</label><div class="seg" id="tAlgo"></div></div>
-        <div class="ctl" style="min-width:auto"><label>step size alpha</label><div class="seg" id="tAlpha"></div></div>
-        <div class="ctl" style="min-width:auto"><label>Steps</label><div class="seg" id="tSteps"></div></div>
+        <div class="ctl"><label>Function approximation</label><div class="seg" id="tFa"></div></div>
+        <div class="ctl"><label>Bootstrapping</label><div class="seg" id="tBoot"></div></div>
+        <div class="ctl"><label>Training data</label><div class="seg" id="tDist"></div></div>
+        <div class="ctl"><label>Algorithm</label><div class="seg" id="tAlgo"></div></div>
+        <div class="ctl"><label>step size alpha</label><div class="seg" id="tAlpha"></div></div>
+        <div class="ctl"><label>Steps</label><div class="seg" id="tSteps"></div></div>
         <button class="btn" id="tSeed" type="button">New random seed</button>
       </div>
       <div class="row" id="chips"></div>
     </div>
     <div class="card">
-      <div class="row" style="justify-content:space-between;margin-bottom:6px">
+      <div class="row" style="justify-content:space-between">
         <h3 style="margin:0">Weights over time (signed log scale)</h3>
         <div class="row"><button class="btn" id="tPlay" type="button">Replay</button><span class="small" id="tN"></span></div>
       </div>
@@ -176,7 +159,7 @@
     </div>
     <div class="card">
       <h3>The same experiment, seven ways</h3>
-      <div class="small" style="margin-bottom:8px">Each row is one run of 3000 steps with alpha = 0.01 and seed 1 (I checked seeds 1 to 5 and they tell the same story). The number is the largest value estimate in absolute terms at the end; the true value is 0 everywhere.</div>
+      <div class="small">Each row is one run of 3000 steps with alpha = 0.01 and seed 1 (I checked seeds 1 to 5 and they tell the same story). The number is the largest value estimate in absolute terms at the end; the true value is 0 everywhere.</div>
       <div id="tbl3"></div>
     </div>
     <div class="callout mt" id="n3"></div>
@@ -577,14 +560,14 @@ function drawTwo() {
 function drawMdp() {
   const xs = (i) => 28 + i * 60; let b = '';
   b += `<defs><marker id="ah" viewBox="0 0 8 8" refX="6" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="var(--muted)"/></marker><marker id="ah2" viewBox="0 0 8 8" refX="6" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="var(--c-a)"/></marker></defs>`;
-  for (let i = 0; i < 6; i++) b += `<circle cx="${xs(i)}" cy="24" r="14" fill="var(--surface-2)" stroke="var(--line)"/><text x="${xs(i)}" y="28" text-anchor="middle" class="lbl-strong">${i + 1}</text><text x="${xs(i)}" y="51" text-anchor="middle" style="font-size:9px">2w${i + 1}+w8</text>`;
+  for (let i = 0; i < 6; i++) b += `<circle cx="${xs(i)}" cy="24" r="14" fill="var(--surface-2)" stroke="var(--line)"/><text x="${xs(i)}" y="28" text-anchor="middle" class="lbl-strong">${i + 1}</text><text x="${xs(i)}" y="51" text-anchor="middle" style="font-size:var(--t-xs)">2w${i + 1}+w8</text>`;
   const L = xs(0) - 16, R = xs(5) + 16, cx = (L + R) / 2;
   b += `<path d="M${L},62 L${L},68 L${R},68 L${R},62" fill="none" stroke="var(--muted)"/>`;
   b += `<line x1="${cx - 30}" y1="106" x2="${cx - 30}" y2="72" stroke="var(--muted)" stroke-dasharray="4 3" stroke-width="1.6" marker-end="url(#ah)"/>`;
   b += `<line x1="${cx + 30}" y1="72" x2="${cx + 30}" y2="106" stroke="var(--c-a)" stroke-width="2" marker-end="url(#ah2)"/>`;
-  b += `<text x="${cx - 38}" y="88" text-anchor="end" style="font-size:10px">dashed, 6/7:</text><text x="${cx - 38}" y="101" text-anchor="end" style="font-size:10px">random state 1 to 6</text>`;
-  b += `<text x="${cx + 38}" y="88" style="font-size:10px;fill:var(--c-a)">solid, 1/7:</text><text x="${cx + 38}" y="101" style="font-size:10px;fill:var(--c-a)">to state 7</text>`;
-  b += `<circle cx="${cx}" cy="124" r="14" fill="color-mix(in srgb, var(--c-a) 22%, var(--surface))" stroke="var(--c-a)"/><text x="${cx}" y="128" text-anchor="middle" class="lbl-strong">7</text><text x="${cx + 22}" y="128" style="font-size:9px">w7+2w8</text>`;
+  b += `<text x="${cx - 38}" y="88" text-anchor="end" style="font-size:var(--t-xs)">dashed, 6/7:</text><text x="${cx - 38}" y="101" text-anchor="end" style="font-size:var(--t-xs)">random state 1 to 6</text>`;
+  b += `<text x="${cx + 38}" y="88" style="font-size:var(--t-xs);fill:var(--c-a)">solid, 1/7:</text><text x="${cx + 38}" y="101" style="font-size:var(--t-xs);fill:var(--c-a)">to state 7</text>`;
+  b += `<circle cx="${cx}" cy="124" r="14" fill="color-mix(in srgb, var(--c-a) 22%, var(--surface))" stroke="var(--c-a)"/><text x="${cx}" y="128" text-anchor="middle" class="lbl-strong">7</text><text x="${cx + 22}" y="128" style="font-size:var(--t-xs)">w7+2w8</text>`;
   $('c3m').innerHTML = b;
 }
 

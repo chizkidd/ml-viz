@@ -49,7 +49,7 @@
       g.bars.forEach((b, j) => {
         const bx = x0 + j * bw, bh = Math.max(0, y(0) - y(b.v || 0));
         body += `<rect x="${bx + 1}" y="${y(b.v || 0)}" width="${bw - 2}" height="${bh}" rx="3" fill="${b.color}"><title>${g.label} ${b.name || ''}: ${fmtV(b.v)}</title></rect>`;
-        if (b.v != null) body += `<text x="${bx + bw / 2}" y="${Math.max(m.t + 2, y(b.v) - 4)}" text-anchor="middle" class="lbl-strong lbl-halo" style="font-size:10px">${fmtV(b.v)}</text>`;
+        if (b.v != null) body += `<text x="${bx + bw / 2}" y="${Math.max(m.t + 2, y(b.v) - 4)}" text-anchor="middle" class="lbl-strong lbl-halo" style="font-size:var(--t-xs)">${fmtV(b.v)}</text>`;
       });
       body += `<text x="${cx}" y="${h - 14}" text-anchor="middle">${g.label}</text>`;
     });

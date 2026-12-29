@@ -25,7 +25,7 @@ Interactive explainers for ML, RL, optimization, architectures, speech, and LLM 
 
 Every page loads three shared files through relative links, so keep the folder layout as is:
 
-- `shared/theme.css`: colours, type and layout for light and dark.
+- `shared/theme.css`: colours, type and layout for light and dark. The spacing, corner and border rules are in [`shared/DESIGN.md`](shared/DESIGN.md).
 - `shared/ui.js`: persisted dark/light theme, accessible ARIA tabs with `#hash` deep-linking, links that carry a tab's settings, reduced-motion check, and hover/touch/focus SVG tooltips.
 - `shared/charts.js`: line and bar charts, axis ticks, number tiles and button rows. Diagrams that only one page needs stay in that page.
 
@@ -34,7 +34,7 @@ Every page loads three shared files through relative links, so keep the folder l
 ## Build & verify everything
 
 ```bash
-sh scripts/check.sh                # rebuilds all pages and runs all 14 test suites
+sh scripts/check.sh                # rebuilds all pages and runs all 15 test suites
 sh scripts/check.sh --check-clean  # also fails if generated index.html drifted (run in CI)
 ```
 

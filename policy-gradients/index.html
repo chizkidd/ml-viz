@@ -18,32 +18,13 @@
 <!--share:end-->
 <link rel="stylesheet" href="../shared/theme.css">
 <style>
-  .chart-wrap { overflow-x: auto; }
   .chart-wrap svg { min-width: 540px; }
-  .stepline { font: .85rem var(--mono); background: var(--surface-2); padding: 10px 12px; border-radius: 10px; line-height: 1.65; overflow-x: auto; margin-top: 10px; }
-  .stepline b { color: var(--ink); }
-  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
-  .pill { display: inline-block; font: 600 12px var(--sans); padding: 5px 10px; border-radius: 99px; border: 1px solid var(--line); color: var(--muted); background: var(--surface); }
-  .pill.on { border-color: var(--warn); color: var(--warn); background: color-mix(in srgb, var(--warn) 10%, transparent); }
-  .pill.bad { border-color: var(--bad); color: var(--bad); background: color-mix(in srgb, var(--bad) 10%, transparent); }
-  .pill.good { border-color: var(--good); color: var(--good); background: color-mix(in srgb, var(--good) 10%, transparent); }
-  .mt { margin-top: 12px; }
-  .split { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 14px; align-items: start; }
+  .split { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: var(--s-4); align-items: start; }
   @media (max-width: 860px) { .split { grid-template-columns: minmax(0, 1fr); } }
-  .split > * { min-width: 0; }
   #tbl2 { overflow-x: auto; }
-  table.t td.l, table.t th.l { text-align: left; }
-  table.t td.bad { color: var(--bad); font-weight: 700; }
-  table.t td.good { color: var(--good); font-weight: 700; }
   table.t tr.sel td { background: color-mix(in srgb, var(--accent) 10%, transparent); }
-  .legend i.line { height: 3px; width: 16px; border-radius: 2px; vertical-align: 3px; }
-  .legend i.dash { height: 0; width: 16px; border-top: 2px dashed var(--muted); vertical-align: 3px; background: transparent; border-radius: 0; }
-  .ctl.wide { min-width: 210px; }
-  svg.chart text.num { font: 10px var(--mono); }
+  svg.chart text.num { font: var(--t-xs) var(--mono); }
   svg.chart .hit { cursor: pointer; }
-  .progress { height: 6px; border-radius: 4px; background: var(--surface-2); overflow: hidden; width: 150px; display: inline-block; vertical-align: middle; }
-  .progress > span { display: block; height: 100%; background: var(--accent); width: 0; }
-  .subhead { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; flex-wrap: wrap; margin-bottom: 6px; }
 </style>
 <script src="../shared/ui.js"></script>
 <script src="../shared/charts.js"></script>
@@ -68,10 +49,10 @@
   <!-- ===== 1. SHORT CORRIDOR / STOCHASTIC POLICIES ===== -->
   <section class="panel" id="p1">
     <div class="card">
-      <div class="small" style="margin-bottom:10px"><b>Short Corridor with Switched Actions</b> (Sutton &amp; Barto, Example 13.1). Four states: s<sub>0</sub>, s<sub>1</sub>, s<sub>2</sub>, and terminal goal G. Every step costs &minus;1 (&gamma; = 1). In s<sub>0</sub> and s<sub>2</sub>, <b>right</b> moves +1 and <b>left</b> moves &minus;1 (clamped at s<sub>0</sub>). In <b>s<sub>1</sub></b>, the actions are <b>switched</b>: <b>right</b> goes back to s<sub>0</sub>, while <b>left</b> advances to s<sub>2</sub>. Because all states look identical to the agent, the policy must choose a single probability p = &pi;(right) everywhere.</div>
+      <div class="small"><b>Short Corridor with Switched Actions</b> (Sutton &amp; Barto, Example 13.1). Four states: s<sub>0</sub>, s<sub>1</sub>, s<sub>2</sub>, and terminal goal G. Every step costs &minus;1 (&gamma; = 1). In s<sub>0</sub> and s<sub>2</sub>, <b>right</b> moves +1 and <b>left</b> moves &minus;1 (clamped at s<sub>0</sub>). In <b>s<sub>1</sub></b>, the actions are <b>switched</b>: <b>right</b> goes back to s<sub>0</sub>, while <b>left</b> advances to s<sub>2</sub>. Because all states look identical to the agent, the policy must choose a single probability p = &pi;(right) everywhere.</div>
       <div class="controls">
         <div class="ctl wide"><label for="rP">policy p(right) <span class="val" id="vP">0.59</span></label><input type="range" id="rP" min="0.05" max="0.95" step="0.01" value="0.59"></div>
-        <div class="ctl" style="min-width:auto"><label>Presets</label><div class="seg" id="sP"></div></div>
+        <div class="ctl"><label>Presets</label><div class="seg" id="sP"></div></div>
       </div>
       <div class="row">
         <button class="btn" id="b1New" type="button">New episode</button>
@@ -83,7 +64,7 @@
     </div>
 
     <div class="card">
-      <div class="subhead">
+      <div class="row-head">
         <h3>Corridor dynamics &amp; live walker</h3>
         <span class="small" id="walkState"></span>
       </div>
@@ -99,7 +80,7 @@
     </div>
 
     <div class="card">
-      <div class="subhead">
+      <div class="row-head">
         <h3>Exact value v(s<sub>0</sub>; p) across stochastic policies</h3>
         <span class="small">Closed form: v(s<sub>0</sub>; p) = &minus;2(2 &minus; p) / [p(1 &minus; p)]</span>
       </div>
@@ -118,12 +99,12 @@
   <!-- ===== 2. REINFORCE & BASELINES ===== -->
   <section class="panel" id="p2" hidden>
     <div class="card">
-      <div class="small" style="margin-bottom:10px"><b>REINFORCE on the Short Corridor</b> (Sutton &amp; Barto, Figs. 13.1 &amp; 13.2). Both agents start at the poor near-deterministic policy p(right) = 0.05 (expected return &minus;82.1) with identical random streams. Plain REINFORCE multiplies the score &nabla;ln&thinsp;&pi; by the full return G<sub>t</sub>. Adding a learned scalar baseline b = w shifts the update to (G<sub>t</sub> &minus; w)&nabla;ln&thinsp;&pi; &mdash; zero change to the expected gradient, dramatic drop in variance.</div>
+      <div class="small"><b>REINFORCE on the Short Corridor</b> (Sutton &amp; Barto, Figs. 13.1 &amp; 13.2). Both agents start at the poor near-deterministic policy p(right) = 0.05 (expected return &minus;82.1) with identical random streams. Plain REINFORCE multiplies the score &nabla;ln&thinsp;&pi; by the full return G<sub>t</sub>. Adding a learned scalar baseline b = w shifts the update to (G<sub>t</sub> &minus; w)&nabla;ln&thinsp;&pi; &mdash; zero change to the expected gradient, dramatic drop in variance.</div>
       <div class="controls">
-        <div class="ctl" style="min-width:auto"><label>policy step size &alpha;<sub>&theta;</sub></label><div class="seg" id="s2At"></div></div>
-        <div class="ctl" style="min-width:auto"><label>baseline step size &alpha;<sub>w</sub></label><div class="seg" id="s2Aw"></div></div>
-        <div class="ctl" style="min-width:auto"><label>Runs averaged</label><div class="seg" id="s2Runs"></div></div>
-        <div class="ctl" style="min-width:auto"><label>Episodes</label><div class="seg" id="s2Eps"></div></div>
+        <div class="ctl"><label>policy step size &alpha;<sub>&theta;</sub></label><div class="seg" id="s2At"></div></div>
+        <div class="ctl"><label>baseline step size &alpha;<sub>w</sub></label><div class="seg" id="s2Aw"></div></div>
+        <div class="ctl"><label>Runs averaged</label><div class="seg" id="s2Runs"></div></div>
+        <div class="ctl"><label>Episodes</label><div class="seg" id="s2Eps"></div></div>
         <button class="btn" id="b2Seed" type="button">New seed</button>
         <span class="small" id="msg2" data-nolink></span>
       </div>
@@ -151,14 +132,14 @@
     </div>
 
     <div class="card mt">
-      <div class="subhead">
+      <div class="row-head">
         <h3>Step-size sensitivity across &alpha;<sub>&theta;</sub> (Sutton &amp; Barto Fig. 13.1 / 13.2)</h3>
         <div class="row">
           <span class="small" id="sweep2Msg"></span>
           <span class="progress" id="prog2" hidden><span></span></span>
         </div>
       </div>
-      <div class="small" style="margin-bottom:8px">Comparing REINFORCE without baseline vs with baseline (&alpha;<sub>w</sub> = selected) across six policy step sizes using shared random seeds. Highlighted row is the active &alpha;<sub>&theta;</sub> above.</div>
+      <div class="small">Comparing REINFORCE without baseline vs with baseline (&alpha;<sub>w</sub> = selected) across six policy step sizes using shared random seeds. Highlighted row is the active &alpha;<sub>&theta;</sub> above.</div>
       <div id="tbl2"></div>
     </div>
 
@@ -168,19 +149,19 @@
   <!-- ===== 3. ACTOR-CRITIC VS REINFORCE ===== -->
   <section class="panel" id="p3" hidden>
     <div class="card">
-      <div class="small" style="margin-bottom:10px"><b>One-Step Actor-Critic vs Monte Carlo REINFORCE</b> (Sutton &amp; Barto, Section 13.5). REINFORCE waits until the episode ends to know G<sub>t</sub>. Actor-Critic swaps G<sub>t</sub> &minus; v(S<sub>t</sub>) for the online TD error &delta;<sub>t</sub> = R<sub>t+1</sub> + &gamma;&thinsp;v(S<sub>t+1</sub>) &minus; v(S<sub>t</sub>), updating both critic and actor <b>immediately on every step</b>. Toggle the critic representation on the Short Corridor to see both sides of bootstrapping: huge variance reduction when the critic distinguishes states, versus systematic bias when it cannot.</div>
+      <div class="small"><b>One-Step Actor-Critic vs Monte Carlo REINFORCE</b> (Sutton &amp; Barto, Section 13.5). REINFORCE waits until the episode ends to know G<sub>t</sub>. Actor-Critic swaps G<sub>t</sub> &minus; v(S<sub>t</sub>) for the online TD error &delta;<sub>t</sub> = R<sub>t+1</sub> + &gamma;&thinsp;v(S<sub>t+1</sub>) &minus; v(S<sub>t</sub>), updating both critic and actor <b>immediately on every step</b>. Toggle the critic representation on the Short Corridor to see both sides of bootstrapping: huge variance reduction when the critic distinguishes states, versus systematic bias when it cannot.</div>
       <div class="controls">
-        <div class="ctl" style="min-width:auto"><label>Environment &amp; critic</label><div class="seg" id="s3Env"></div></div>
+        <div class="ctl"><label>Environment &amp; critic</label><div class="seg" id="s3Env"></div></div>
         <div class="ctl wide"><label for="r3At">actor &alpha;<sub>&theta;</sub> <span class="val" id="v3At">0.015</span></label><input type="range" id="r3At" min="0.002" max="0.2" step="0.002" value="0.015"></div>
         <div class="ctl wide"><label for="r3Aw">critic &alpha;<sub>w</sub> <span class="val" id="v3Aw">0.10</span></label><input type="range" id="r3Aw" min="0.02" max="0.5" step="0.02" value="0.10"></div>
         <div class="ctl" style="min-width:140px"><label for="r3Gam">discount &gamma; <span class="val" id="v3Gam">1.00</span></label><input type="range" id="r3Gam" min="0.85" max="1.0" step="0.01" value="1.0"></div>
-        <div class="ctl" style="min-width:auto"><label>Runs</label><div class="seg" id="s3Runs"></div></div>
+        <div class="ctl"><label>Runs</label><div class="seg" id="s3Runs"></div></div>
         <button class="btn" id="b3Seed" type="button">New seed</button>
       </div>
     </div>
 
     <div class="card">
-      <div class="subhead">
+      <div class="row-head">
         <h3>Live step-by-step trace: online TD update vs end-of-episode MC update</h3>
         <div class="row">
           <button class="btn" id="b3Step" type="button">Step</button>
@@ -1178,8 +1159,8 @@ function draw1Mdp() {
       : `Terminal Goal G (value = 0)`;
     b += `<g class="hit"><title>${tip}</title>`;
     b += `<rect x="${xs[i] - bw / 2}" y="${cy - bh / 2}" width="${bw}" height="${bh}" rx="10" fill="${st.fill}" stroke="${sc}" stroke-width="${sw}"/>`;
-    b += `<text x="${xs[i]}" y="${cy - 4}" text-anchor="middle" class="lbl-strong" style="font-size:13px">${st.name}</text>`;
-    b += `<text x="${xs[i]}" y="${cy + 13}" text-anchor="middle" style="font-size:10px;fill:${i === 1 ? 'var(--warn)' : i === 3 ? 'var(--good)' : 'var(--muted)'};font-weight:${i === 1 || i === 3 ? 700 : 500}">${st.sub}</text>`;
+    b += `<text x="${xs[i]}" y="${cy - 4}" text-anchor="middle" class="lbl-strong" style="font-size:var(--t-s)">${st.name}</text>`;
+    b += `<text x="${xs[i]}" y="${cy + 13}" text-anchor="middle" style="font-size:var(--t-xs);fill:${i === 1 ? 'var(--warn)' : i === 3 ? 'var(--good)' : 'var(--muted)'};font-weight:${i === 1 || i === 3 ? 700 : 500}">${st.sub}</text>`;
     b += `<text class="num" x="${xs[i]}" y="${cy + bh / 2 + 16}" text-anchor="middle">v = ${i < 3 ? st.v.toFixed(1) : '0.0'}</text>`;
     b += `</g>`;
   });
@@ -1450,7 +1431,7 @@ function drawTab2() {
   });
   c += `<line class="axis" x1="${m2.l}" x2="${W2 - m2.r}" y1="${H2 - m2.b}" y2="${H2 - m2.b}"/>`;
   c += `<text x="${(m2.l + W2 - m2.r) / 2}" y="${H2 - 5}" text-anchor="middle">episodes</text>`;
-  c += `<text x="6" y="12" class="lbl-strong">Var[&Delta;&theta;<tspan baseline-shift="sub" font-size="8">ep</tspan>]</text>`;
+  c += `<text x="6" y="12" class="lbl-strong">Var[&Delta;&theta;<tspan baseline-shift="sub" font-size="12">ep</tspan>]</text>`;
 
   const vPath = (arr) => idxs.map((e, i) => `${i ? 'L' : 'M'}${sx2(e).toFixed(1)},${sy2(arr[e]).toFixed(1)}`).join(' ');
   c += `<path d="${vPath(smVarNo)}" fill="none" stroke="var(--c-a)" stroke-width="2.4"/>`;
@@ -1659,9 +1640,9 @@ function drawTrace3() {
   const yAC = 104, yMC = 166, rowH = 34;
 
   b += `<text x="${tlX - 8}" y="${yAC + 14}" text-anchor="end" class="lbl-strong" style="fill:var(--c-c)">Actor-Critic</text>`;
-  b += `<text x="${tlX - 8}" y="${yAC + 27}" text-anchor="end" style="font-size:10px">online &delta;<tspan baseline-shift="sub" font-size="8">t</tspan></text>`;
+  b += `<text x="${tlX - 8}" y="${yAC + 27}" text-anchor="end" style="font-size:var(--t-xs)">online &delta;<tspan baseline-shift="sub" font-size="12">t</tspan></text>`;
   b += `<text x="${tlX - 8}" y="${yMC + 14}" text-anchor="end" class="lbl-strong" style="fill:var(--c-b)">REINFORCE</text>`;
-  b += `<text x="${tlX - 8}" y="${yMC + 27}" text-anchor="end" style="font-size:10px">end-of-ep G<tspan baseline-shift="sub" font-size="8">t</tspan>&minus;b</text>`;
+  b += `<text x="${tlX - 8}" y="${yMC + 27}" text-anchor="end" style="font-size:var(--t-xs)">end-of-ep G<tspan baseline-shift="sub" font-size="12">t</tspan>&minus;b</text>`;
 
   const maxAbsAC = Math.max(2, ...tr3.acSteps.map((s) => Math.abs(s.delta)));
   const maxAbsMC = Math.max(2, ...tr3.mcSteps.map((s) => Math.abs(s.delta)));
@@ -1704,7 +1685,7 @@ function drawTrace3() {
     }
   }
   if (!epDone) {
-    b += `<text x="${tlX + tlW / 2}" y="${yMC + 21}" text-anchor="middle" class="lbl-halo" style="font-size:11px;font-style:italic">waiting for terminal state (step ${trStep} of ${T})&hellip;</text>`;
+    b += `<text x="${tlX + tlW / 2}" y="${yMC + 21}" text-anchor="middle" class="lbl-halo" style="font-size:var(--t-xs);font-style:italic">waiting for terminal state (step ${trStep} of ${T})&hellip;</text>`;
   }
 
   $('c3trace').innerHTML = b;
@@ -1804,7 +1785,7 @@ function drawTab3() {
     c += `<text x="${m2.l - 6}" y="${sy2(p) + 4}" text-anchor="end">10^${p}</text>`;
   }
   c += `<line class="axis" x1="${m2.l}" x2="${W2 - m2.r}" y1="${H2 - m2.b}" y2="${H2 - m2.b}"/>`;
-  c += `<text x="6" y="14" class="lbl-strong">mean gradient Var (log<tspan baseline-shift="sub" font-size="8">10</tspan>)</text>`;
+  c += `<text x="6" y="14" class="lbl-strong">mean gradient Var (log<tspan baseline-shift="sub" font-size="12">10</tspan>)</text>`;
 
   items.forEach((it, i) => {
     const cx = m2.l + (i + 0.5) * bw;

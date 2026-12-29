@@ -44,6 +44,7 @@ fi
 
 echo "==> Running shared chart tests"
 node shared/tests/test_charts.js
+node shared/tests/test_design.js
 
 echo "==> Running inference-playground tests"
 node inference-playground/tests/test_sim.js
