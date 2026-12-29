@@ -352,6 +352,22 @@
     root.addEventListener('scroll', hideTip, { passive: true });
   }
 
+  /* ---------- Play, pause and stop icons follow the button's words, so pages only set the text ---------- */
+  function initPlayIcons() {
+    Array.prototype.forEach.call(document.querySelectorAll('.btn'), function (b) {
+      var mark = function () {
+        var m = /^(play|replay|pause|stop)\b/i.exec(b.textContent.trim());
+        if (m) b.dataset.icon = m[1].toLowerCase().replace('replay', 'play');
+      };
+      mark();
+      if (b.dataset.icon) new MutationObserver(mark).observe(b, { childList: true, characterData: true, subtree: true });
+    });
+  }
+  if (typeof document !== 'undefined') {
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initPlayIcons);
+    else initPlayIcons();
+  }
+
   if (typeof document !== 'undefined') {
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initTooltips);
     else initTooltips();

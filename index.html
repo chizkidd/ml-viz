@@ -18,15 +18,15 @@
 <!--share:end-->
 <link rel="stylesheet" href="shared/theme.css">
 <style>
-  .cards { display: grid; gap: 14px; grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: 12px; }
+  .cards { display: grid; gap: var(--s-4); grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: var(--s-3); }
   @media (max-width: 760px) { .cards { grid-template-columns: 1fr; } }
   a.vcard { display: block; text-decoration: none; color: inherit; transition: transform .15s ease, box-shadow .15s ease; }
-  a.vcard:hover { transform: translateY(-2px); }
-  .vcard .tag { font: 600 11px var(--mono); letter-spacing: .05em; text-transform: uppercase; color: var(--muted); }
-  .vcard h2 { margin: 6px 0 6px; font-size: 1.25rem; }
-  .vcard p { margin: 0 0 10px; color: var(--muted); font-size: .94rem; }
+  a.vcard:hover { transform: translateY(-2px); border-color: var(--line-strong); }
+  .vcard .tag { font: 600 var(--t-xs) var(--mono); letter-spacing: .05em; text-transform: uppercase; color: var(--muted); }
+  .vcard h2 { margin: var(--s-2) 0 var(--s-2); font-size: var(--t-xl); }
+  .vcard p { margin: 0 0 var(--s-3); color: var(--muted); font-size: var(--t-l); }
   .cards > .card { margin-top: 0; }
-  h2.all { margin: 26px 0 0; font-size: 1.25rem; }
+  h2.all { margin: var(--s-5) 0 0; font-size: var(--t-xl); }
   .vcard.soon { opacity: .62; cursor: default; }
   .vcard.soon:hover { transform: none; }
 </style>

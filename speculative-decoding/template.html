@@ -18,52 +18,45 @@
 <!--share:end-->
 <!--__THEME__-->
 <style>
-  .row-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 8px; }
-  .row-head > * { min-width: 0; max-width: 100%; }
-  .formula { font: .86rem var(--mono); background: var(--surface-2); padding: 9px 12px; border-radius: 9px; overflow-x: auto; white-space: nowrap; }
-  .prompt-box { font: .84rem/1.45 var(--mono); background: var(--surface-2); border: 1px solid var(--line); border-radius: 9px; padding: 9px 12px; color: var(--muted); white-space: pre-wrap; margin-bottom: 12px; }
+  .prompt-box { font: var(--t-m)/1.45 var(--mono); background: var(--surface-2); border-radius: var(--r-m); padding: var(--s-2) var(--s-3); color: var(--muted); white-space: pre-wrap; margin-bottom: var(--s-3); }
   .prompt-box b { color: var(--ink); }
 
   /* Token pills & round inspector */
-  .stage-box { background: var(--surface-2); border: 1px solid var(--line); border-radius: 12px; padding: 12px; margin-top: 12px; }
-  .stage-grid { display: grid; gap: 8px; }
-  .stage-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-  .stage-lbl { font: 600 12px var(--mono); color: var(--muted); min-width: 112px; text-transform: uppercase; letter-spacing: .03em; }
-  .tok-strip { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; }
-  .tok { display: inline-flex; align-items: center; gap: 4px; font: 600 12.5px/1.2 var(--mono); padding: 4px 8px; border-radius: 7px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); }
+  .stage-box { background: var(--surface-2); border-radius: var(--r-l); padding: var(--s-3); margin-top: var(--s-3); }
+  .stage-grid { display: grid; gap: var(--s-2); }
+  .stage-row { display: flex; align-items: center; gap: var(--s-2); flex-wrap: wrap; }
+  .stage-lbl { font: 600 var(--t-xs) var(--mono); color: var(--muted); min-width: 112px; text-transform: uppercase; letter-spacing: .03em; }
+  .tok-strip { display: flex; flex-wrap: wrap; gap: var(--s-1); align-items: center; }
+  .tok { display: inline-flex; align-items: center; gap: var(--s-1); font: 600 var(--t-xs)/1.2 var(--mono); padding: var(--s-1) var(--s-2); border-radius: var(--r-m); border: 1px solid var(--line); background: var(--surface); color: var(--ink); }
   .tok.acc { background: color-mix(in srgb, var(--c-b) 15%, var(--surface)); border-color: var(--c-b); color: var(--ink); }
   .tok.bon { background: color-mix(in srgb, var(--c-c) 16%, var(--surface)); border-color: var(--c-c); color: var(--ink); }
   .tok.rej { background: color-mix(in srgb, var(--bad) 13%, var(--surface)); border-color: var(--bad); color: var(--bad); text-decoration: line-through; opacity: .88; }
   .tok.ref { background: var(--surface); border-color: var(--line); color: var(--muted); }
-  .tok .tag { font: 700 10px var(--sans); opacity: .75; }
-  .round-sep { display: inline-block; width: 2px; height: 18px; background: var(--line); margin: 0 2px; border-radius: 2px; }
+  .tok .tag { font: 700 var(--t-xs) var(--sans); opacity: .75; }
+  .round-sep { display: inline-block; width: 2px; height: 18px; background: var(--line); margin: 0 2px; border-radius: var(--r-s); }
 
   /* KV cache rollback indicator */
-  .kv-bar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); font: 12px var(--mono); color: var(--muted); }
-  .kv-track { flex: 1; min-width: 160px; height: 10px; background: var(--surface); border: 1px solid var(--line); border-radius: 99px; overflow: hidden; display: flex; }
+  .kv-bar { display: flex; align-items: center; gap: var(--s-3); flex-wrap: wrap; margin-top: var(--s-2); padding-top: var(--s-2); border-top: 1px solid var(--line); font: var(--t-xs) var(--mono); color: var(--muted); }
+  .kv-track { flex: 1; min-width: 160px; height: 10px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-pill); overflow: hidden; display: flex; }
   .kv-seg-base { background: var(--muted); opacity: .45; }
   .kv-seg-keep { background: var(--c-b); }
   .kv-seg-bon { background: var(--c-c); }
   .kv-seg-drop { background: repeating-linear-gradient(45deg, var(--bad) 0 3px, transparent 3px 6px); opacity: .75; }
 
   /* Tape comparison */
-  .tape-block { margin-top: 10px; }
-  .tape-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 6px; font-size: .84rem; color: var(--muted); }
-  .parity-ok { font: 600 12px var(--mono); color: var(--c-b); }
+  .tape-block { margin-top: var(--s-3); }
+  .tape-head { display: flex; justify-content: space-between; align-items: center; gap: var(--s-2); flex-wrap: wrap; margin-bottom: var(--s-2); font-size: var(--t-m); color: var(--muted); }
+  .parity-ok { font: 600 var(--t-xs) var(--mono); color: var(--c-b); }
 
   /* Preset pills */
-  .presets { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 12px; }
-  .preset { font: 600 12.5px var(--sans); background: var(--surface-2); color: var(--ink); border: 1px solid var(--line); border-radius: 99px; padding: 5px 11px; cursor: pointer; }
-  .preset:hover { border-color: var(--accent); }
-  .preset[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+  .presets { display: flex; flex-wrap: wrap; gap: var(--s-2); margin: var(--s-3) 0 var(--s-3); }
+  .preset { font: 600 var(--t-xs) var(--sans); background: var(--surface-2); color: var(--ink); border: 1px solid var(--line-strong); border-radius: var(--r-pill); padding: var(--s-1) 11px; min-height: var(--control-h); cursor: pointer; }
+  .preset:hover { background: var(--surface); }
+  .preset[aria-pressed="true"] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
 
-  .kpi.bad .v { color: var(--bad); }
-  .kpi.d .v { color: var(--c-d); }
-  .tbl-wrap { overflow-x: auto; margin-top: 10px; }
   .num-good { color: var(--c-b); font-weight: 700; }
   .num-bad { color: var(--bad); font-weight: 700; }
   .num-accent { color: var(--c-c); font-weight: 700; }
-  .chart-scroll { overflow-x: auto; }
   @media (max-width: 640px) {
     .stage-lbl { min-width: 100%; }
   }
@@ -99,7 +92,7 @@
       </div>
 
       <div class="controls">
-        <div class="ctl" style="min-width:auto">
+        <div class="ctl">
           <label>Proposer</label>
           <div class="seg" id="tProp">
             <button data-v="ngram" aria-pressed="true" type="button">N-gram lookup</button>
@@ -107,7 +100,7 @@
             <button data-v="int8_self" aria-pressed="false" type="button">Int8 self-draft</button>
           </div>
         </div>
-        <div class="ctl" style="min-width:auto">
+        <div class="ctl">
           <label>Workload</label>
           <div class="seg" id="tWork">
             <button data-v="copy" aria-pressed="false" type="button">Copy</button>
@@ -119,9 +112,9 @@
           <label for="tK">Lookahead k <span class="val" id="vTK">4</span></label>
           <input type="range" id="tK" min="1" max="8" step="1" value="4">
         </div>
-        <div class="ctl" style="min-width:auto">
+        <div class="ctl">
           <label>Playback</label>
-          <div style="display:flex;gap:6px;flex-wrap:wrap">
+          <div style="display:flex;gap:var(--s-2);flex-wrap:wrap">
             <button class="btn primary" id="tStep" type="button">Step</button>
             <button class="btn" id="tPlay" type="button">Play</button>
             <button class="btn" id="tReset" type="button">Reset</button>
@@ -151,7 +144,7 @@
         <div class="tok-strip" id="tRefTape"></div>
       </div>
 
-      <div class="callout" id="tCallout" style="margin-top:12px"></div>
+      <div class="callout" id="tCallout"></div>
     </div>
 
     <div class="card">
@@ -182,7 +175,7 @@
       </div>
       <svg class="chart" id="mVerifyCost" role="img" aria-label="Measured fp16 verify pass cost across batch sizes"></svg>
       <div class="legend" id="mVerifyLegend"></div>
-      <div class="callout" id="mVerifyNote" style="margin-top:10px"></div>
+      <div class="callout" id="mVerifyNote"></div>
     </div>
   </section>
 
@@ -226,13 +219,13 @@
       </div>
 
       <div class="grid kpis" id="lawKpis"></div>
-      <div class="callout" id="lawNote" style="margin-top:12px"></div>
+      <div class="callout" id="lawNote"></div>
     </div>
 
-    <div class="grid two" style="margin-top:14px">
+    <div class="mt grid two">
       <div class="card">
         <h2>Speedup vs lookahead <em>k</em> <span class="badge simulated">exact formula</span></h2>
-        <div class="small" style="margin-bottom:6px">When <em>c &gt; 0</em>, larger <em>k</em> eventually loses because extra draft steps cost linearly while expected tokens saturate at 1/(1&minus;&alpha;).</div>
+        <div class="small">When <em>c &gt; 0</em>, larger <em>k</em> eventually loses because extra draft steps cost linearly while expected tokens saturate at 1/(1&minus;&alpha;).</div>
         <svg class="chart" id="lawVsK" role="img" aria-label="Speedup curve versus lookahead k"></svg>
         <div class="legend">
           <span><i style="background:var(--c-c)"></i>current (c, v)</span>
@@ -241,7 +234,7 @@
       </div>
       <div class="card">
         <h2>Speedup vs acceptance &alpha; <span class="badge simulated">exact formula</span></h2>
-        <div class="small" style="margin-bottom:6px">Below the break-even acceptance &alpha;<sub>min</sub>, speculative decoding is strictly slower than plain greedy decoding.</div>
+        <div class="small">Below the break-even acceptance &alpha;<sub>min</sub>, speculative decoding is strictly slower than plain greedy decoding.</div>
         <svg class="chart" id="lawVsAlpha" role="img" aria-label="Speedup curve versus acceptance rate alpha"></svg>
         <div class="legend">
           <span><i style="background:var(--c-b)"></i>speedup at current (k, c, v)</span>
@@ -250,7 +243,7 @@
       </div>
     </div>
 
-    <div class="card" style="margin-top:14px">
+    <div class="mt card">
       <div class="row-head">
         <div>
           <h2>Why eager 0.5B drafting lost: launches dominate weights <span class="badge measured">measured</span></h2>
@@ -265,13 +258,13 @@
       </div>
     </div>
 
-    <div class="card" style="margin-top:14px">
+    <div class="mt card">
       <div class="row-head">
         <div>
           <h2>Measured T4 scoreboard: Stages 6, 7 &amp; 9 <span class="badge measured">measured</span></h2>
           <div class="small" id="mScoreSub">Compare free n-gram lookup, 0.5B neural draft (eager vs CUDA graph), and int8 self-draft across workloads.</div>
         </div>
-        <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <div style="display:flex;gap:var(--s-2);flex-wrap:wrap">
           <div class="seg" id="mScoreStage">
             <button data-v="s7" aria-pressed="true" type="button">Stage 7 (n-gram vs 0.5B)</button>
             <button data-v="s9" aria-pressed="false" type="button">Stage 9 (+ int8 self-draft)</button>
@@ -285,7 +278,7 @@
       <svg class="chart" id="mScoreChart" role="img" aria-label="Measured speculative speedup by workload and proposer"></svg>
       <div class="legend" id="mScoreLegend"></div>
       <div class="tbl-wrap"><table class="t" id="mScoreTable"></table></div>
-      <div class="callout" id="mScoreNote" style="margin-top:10px"></div>
+      <div class="callout" id="mScoreNote"></div>
     </div>
   </section>
 
@@ -309,13 +302,13 @@
         <span><i style="background:var(--c-a)"></i>PyTorch int8 compiled (still slower)</span>
         <span><i style="background:var(--c-b)"></i>Fused Triton int8 + graph (Stage 10)</span>
       </div>
-      <div class="grid two" style="margin-top:12px">
+      <div class="grid two">
         <div>
-          <h3 style="margin-bottom:4px">Weight memory saved (Stage 8)</h3>
+          <h3 style="margin-bottom:var(--s-1)">Weight memory saved (Stage 8)</h3>
           <div class="tbl-wrap" style="margin-top:0"><table class="t" id="mMemTable"></table></div>
         </div>
         <div>
-          <h3 style="margin-bottom:4px">Perplexity &amp; failing controls (Stage 8)</h3>
+          <h3 style="margin-bottom:var(--s-1)">Perplexity &amp; failing controls (Stage 8)</h3>
           <div class="tbl-wrap" style="margin-top:0"><table class="t" id="mPplTable"></table></div>
         </div>
       </div>
@@ -338,7 +331,7 @@
         <span><i style="background:var(--bad)"></i>int8 Stage 10 kernel (2.27–2.55×)</span>
         <span><i style="background:var(--c-a)"></i>int8 Stage 11 rewrite (1.83–2.21×)</span>
       </div>
-      <div class="callout" id="mBlockNote" style="margin-top:10px"></div>
+      <div class="callout" id="mBlockNote"></div>
     </div>
 
     <div class="card">
@@ -347,7 +340,7 @@
           <h2>3. Non-composition: why int8 &times; speculation only keeps 48–65% <span class="badge measured">measured</span></h2>
           <div class="small">Stage 11 on Tesla T4 (all speedups relative to fp16 graph plain = 1.0×). Because <em>v</em><sub>int8</sub> &asymp; 1.6–2.1× instead of 1.0×, combining int8 weights with n-gram speculation delivers roughly half to two-thirds of the naive product <em>S</em><sub>int8</sub> &times; <em>S</em><sub>ngram</sub> — and on high-acceptance copy it actually loses to fp16 speculation!</div>
         </div>
-        <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <div style="display:flex;gap:var(--s-2);flex-wrap:wrap">
           <div class="seg" id="mMultTarget">
             <button data-v="1.5B" aria-pressed="false" type="button">1.5B</button>
             <button data-v="3B" aria-pressed="true" type="button">3B</button>
@@ -366,7 +359,7 @@
         <span><i style="background:var(--c-a)"></i>measured both (int8 + n-gram)</span>
       </div>
       <div class="tbl-wrap"><table class="t" id="mMultTable"></table></div>
-      <div class="callout" id="mMultNote" style="margin-top:10px"></div>
+      <div class="callout" id="mMultNote"></div>
     </div>
 
     <div class="card">
@@ -380,7 +373,7 @@
           <button data-v="1.5B" aria-pressed="false" type="button">Qwen2.5-1.5B</button>
         </div>
       </div>
-      <div class="grid kpis" id="mBestKpis" style="margin-bottom:12px"></div>
+      <div class="grid kpis" id="mBestKpis"></div>
       <svg class="chart" id="mBestChart" role="img" aria-label="Best end-to-end stack throughput comparison by workload"></svg>
       <div class="legend">
         <span><i style="background:var(--muted);opacity:.6"></i>fp16 eager plain</span>
@@ -442,7 +435,7 @@ function groupedBarChart(svg, groups, { w = 680, h = 250, fmtV = (v) => fmt(v, 2
   const ticks = niceTicks(0, top, 4);
   const gw = (w - m.l - m.r) / groups.length;
   const nb = groups[0].bars.length;
-  const bw = Math.min(36, Math.max(12, (gw - 20) / nb));
+  const bw = Math.min(42, Math.max(12, (gw - 20) / nb));
 
   let body = hatchId ? svgHatchDef(hatchId) : '';
   ticks.forEach((t) => {
@@ -465,7 +458,7 @@ function groupedBarChart(svg, groups, { w = 680, h = 250, fmtV = (v) => fmt(v, 2
       const tip = b.tip || `${g.label} — ${b.name}: ${fmtV(val)}`;
       body += `<rect x="${bx + 1.5}" y="${y(val)}" width="${Math.max(4, bw - 3)}" height="${bh}" rx="3" fill="${fill}"${stroke} tabindex="0"><title>${esc(tip)}</title></rect>`;
       if (b.v != null) {
-        body += `<text x="${bx + bw / 2}" y="${Math.max(m.t - 4, y(val) - 4)}" text-anchor="middle" class="lbl-strong lbl-halo" style="font-size:10px">${esc(fmtV(val))}</text>`;
+        body += `<text x="${bx + bw / 2}" y="${Math.max(m.t - 4, y(val) - 4)}" text-anchor="middle" class="lbl-strong lbl-halo" style="font-size:var(--t-xs)">${esc(fmtV(val))}</text>`;
       }
     });
     body += `<text x="${cx}" y="${h - 14}" text-anchor="middle" class="lbl-strong">${esc(g.label)}</text>`;

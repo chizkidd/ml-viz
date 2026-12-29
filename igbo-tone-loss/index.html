@@ -18,47 +18,46 @@
 <!--share:end-->
 <link rel="stylesheet" href="../shared/theme.css">
 <style>
-  .split { display: grid; grid-template-columns: minmax(230px, .64fr) minmax(0, 1.6fr); gap: 14px; align-items: start; }
+  .split { display: grid; grid-template-columns: minmax(230px, .64fr) minmax(0, 1.6fr); gap: var(--s-4); align-items: start; }
   @media (max-width: 860px) { .split { grid-template-columns: 1fr; } }
-  .cliplist { max-height: 680px; overflow-y: auto; padding: 8px; }
-  .cliplist h3 { font: 600 11px var(--mono); letter-spacing: .05em; text-transform: uppercase; color: var(--muted); margin: 10px 6px 4px; }
+  .cliplist { max-height: 680px; overflow-y: auto; padding: var(--s-2); }
+  .cliplist h3 { font: 600 var(--t-xs) var(--mono); letter-spacing: .05em; text-transform: uppercase; color: var(--muted); margin: var(--s-3) var(--s-2) var(--s-1); }
   .cliplist h3:first-child { margin-top: 2px; }
-  .clip { display: flex; align-items: center; gap: 8px; width: 100%; text-align: left; background: none; border: 1px solid transparent; border-radius: 9px; padding: 7px 8px; cursor: pointer; font: 14px var(--sans); color: var(--ink); }
+  .clip { display: flex; align-items: center; gap: var(--s-2); width: 100%; text-align: left; background: none; border: 1px solid transparent; border-radius: var(--r-m); padding: var(--s-2) var(--s-2); cursor: pointer; font: var(--t-m) var(--sans); color: var(--ink); }
   .clip:hover { background: var(--surface-2); }
   .clip[aria-current="true"] { background: var(--surface-2); border-color: var(--line); font-weight: 600; }
-  .clip .n { font: 12px var(--mono); color: var(--muted); min-width: 2.2ch; }
-  .clip .ep { margin-left: auto; font: 12px var(--mono); color: var(--muted); white-space: nowrap; }
-  .chip { display: inline-block; font: 600 12px var(--mono); background: var(--surface-2); border: 1px solid var(--line); border-radius: 99px; padding: 3px 9px; margin: 0 6px 6px 0; color: var(--muted); }
+  .clip .n { font: var(--t-xs) var(--mono); color: var(--muted); min-width: 2.2ch; }
+  .clip .ep { margin-left: auto; font: var(--t-xs) var(--mono); color: var(--muted); white-space: nowrap; }
+  .chip { display: inline-block; font: 600 var(--t-xs) var(--mono); background: var(--surface-2); border: 1px solid var(--line); border-radius: var(--r-pill); padding: var(--s-1) var(--s-2); margin: 0 var(--s-2) var(--s-2) 0; color: var(--muted); }
   .chip.warn { border-color: var(--warn); color: var(--warn); }
   .chip.good { border-color: var(--good); color: var(--good); }
-  .said { font-size: 1.32rem; line-height: 1.9; padding: 10px 14px; background: var(--surface-2); border-radius: 10px; overflow-wrap: anywhere; }
-  .lbl { font: 600 11px var(--mono); letter-spacing: .05em; text-transform: uppercase; color: var(--muted); margin: 14px 0 4px; display: block; }
-  .m-tone { color: var(--warn); font-weight: 700; background: color-mix(in srgb, var(--warn) 16%, transparent); border-radius: 4px; padding: 0 1px; }
-  .m-dot { color: var(--c-c); font-weight: 700; background: color-mix(in srgb, var(--c-c) 14%, transparent); border-radius: 4px; padding: 0 1px; }
-  .m-both { color: var(--c-d); font-weight: 700; background: color-mix(in srgb, var(--c-d) 18%, transparent); border-radius: 4px; padding: 0 1px; }
+  .said { font-size: var(--t-xl); line-height: 1.9; padding: var(--s-3) var(--s-4); background: var(--surface-2); border-radius: var(--r-m); overflow-wrap: anywhere; }
+  .lbl { font: 600 var(--t-xs) var(--mono); letter-spacing: .05em; text-transform: uppercase; color: var(--muted); margin: var(--s-4) 0 var(--s-1); display: block; }
+  .m-tone { color: var(--warn); font-weight: 700; background: color-mix(in srgb, var(--warn) 16%, transparent); border-radius: var(--r-s); padding: 0 1px; }
+  .m-dot { color: var(--c-c); font-weight: 700; background: color-mix(in srgb, var(--c-c) 14%, transparent); border-radius: var(--r-s); padding: 0 1px; }
+  .m-both { color: var(--c-d); font-weight: 700; background: color-mix(in srgb, var(--c-d) 18%, transparent); border-radius: var(--r-s); padding: 0 1px; }
   .hl-tone .m-dot { color: inherit; background: none; font-weight: inherit; }
   .hl-tone .m-both { color: var(--warn); background: color-mix(in srgb, var(--warn) 16%, transparent); }
   .hl-dot .m-tone { color: inherit; background: none; font-weight: inherit; }
   .hl-dot .m-both { color: var(--c-c); background: color-mix(in srgb, var(--c-c) 14%, transparent); }
-  .sq { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin: 0 2px 2px 0; }
-  .sqrow { line-height: 0; margin-bottom: 8px; }
+  .sq { display: inline-block; width: 12px; height: 12px; border-radius: var(--r-s); margin: 0 2px 2px 0; }
+  .sqrow { line-height: 0; margin-bottom: var(--s-2); }
   .legend i.sw-tone { background: var(--warn); } .legend i.sw-dot { background: var(--c-c); } .legend i.sw-both { background: var(--c-d); }
-  .eqs { font: .88rem var(--mono); line-height: 1.9; background: var(--surface-2); border-radius: 10px; padding: 10px 14px; overflow-x: auto; }
+  .eqs { font: var(--t-m) var(--mono); line-height: 1.9; background: var(--surface-2); border-radius: var(--r-m); padding: var(--s-3) var(--s-4); overflow-x: auto; }
   .eqs b { color: var(--ink); }
-  .row-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 8px; }
-  .collide { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px; margin-top: 10px; }
-  .collide .g { background: var(--surface-2); border-radius: 10px; padding: 10px 12px; }
-  .collide .g b { font-size: 1.05rem; display: block; margin-bottom: 4px; }
-  .own { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin: 12px 0; }
+  .collide { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: var(--s-3); margin-top: var(--s-3); }
+  .collide .g { background: var(--surface-2); border-radius: var(--r-m); padding: var(--s-3) var(--s-3); }
+  .collide .g b { font-size: var(--t-l); display: block; margin-bottom: var(--s-1); }
+  .own { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-4); margin: var(--s-3) 0; }
   @media (max-width: 760px) { .own { grid-template-columns: minmax(0, 1fr); } }
-  .own label { display: block; font-size: .85rem; color: var(--muted); margin-bottom: 4px; }
-  .own textarea { width: 100%; min-height: 92px; resize: vertical; font: 1.1rem/1.6 var(--sans); padding: 9px 11px; border: 1px solid var(--line); border-radius: 9px; background: var(--surface); color: var(--ink); }
-  .own textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-  .pairs { display: flex; flex-wrap: wrap; gap: 8px 3px; width: fit-content; max-width: 100%; margin-top: 10px; }
-  .pr { min-width: 1.75em; border-radius: 7px; background: var(--surface-2); text-align: center; font-size: 1.1rem; line-height: 1.7; border-bottom: 3px solid transparent; }
-  .pr i { display: block; font-style: normal; padding: 0 4px; } .pr i + i { border-top: 1px solid var(--line); }
+  .own label { display: block; font-size: var(--t-m); color: var(--muted); margin-bottom: var(--s-1); }
+  .own textarea { width: 100%; min-height: 92px; resize: vertical; font: var(--t-l)/1.6 var(--sans); padding: var(--s-2) var(--s-3); border: 1px solid var(--line-strong); border-radius: var(--r-m); background: var(--surface); color: var(--ink); }
+  @media (max-width: 860px) { .cliplist { max-height: 264px; } }  /* stacked: keep the chosen clip in reach */
+  .pairs { display: flex; flex-wrap: wrap; gap: var(--s-2) var(--s-1); width: fit-content; max-width: 100%; margin-top: var(--s-3); }
+  .pr { min-width: 1.75em; border-radius: var(--r-m); background: var(--surface-2); text-align: center; font-size: var(--t-l); line-height: 1.7; border-bottom: 3px solid transparent; }
+  .pr i { display: block; font-style: normal; padding: 0 var(--s-1); } .pr i + i { border-top: 1px solid var(--line); }
   .pr.correct { border-color: var(--c-b); } .pr.wrong { border-color: var(--c-c); } .pr.missing { border-color: var(--c-a); } .pr.added { border-color: var(--c-d); } .pr.base { border-color: var(--bad); }
-  .meta-box { margin-top: 10px; padding: 10px 12px; border-radius: 10px; background: var(--surface-2); font-size: .86rem; color: var(--muted); }
+  .meta-box { margin-top: var(--s-3); padding: var(--s-3) var(--s-3); border-radius: var(--r-m); background: var(--surface-2); font-size: var(--t-m); color: var(--muted); }
   .meta-box b { color: var(--ink); }
 </style>
 <script src="../shared/ui.js"></script>
@@ -75,7 +74,7 @@
   </div>
   <h1>Igbo Tone-Loss Explorer</h1>
   <p class="lede">Igbo is a tonal language where pitch distinguishes words and careful orthography marks tone (grave, acute) alongside dot-below vowels (ị, ọ, ụ). This explorer inspects 21 recordings from one speaker, run through <span class="mono">facebook/omniASR-CTC-1B</span>, aligned with the audited <span class="mono">ANALYSIS_SPEC.md</span> contract. Data: <span class="badge measured">measured</span> from <a href="https://huggingface.co/datasets/Chiz/omniASR-igbo-blindspots" target="_blank" rel="noopener">omniASR-igbo-blindspots</a>; alignments, exact resample distributions, and charts are <span class="badge simulated">computed live</span>.</p>
-  <div class="callout" style="margin-bottom:14px"><b>Primary endpoint (E2, conditional on single-annotator unreviewed references):</b> Across the 4 Igbo tonal pilot clips (06–09), references carry <b>32</b> tone-marked letters and the output carries <b>3</b> (all in clip 09, whose reference has none). Under base-letter-aware alignment, <b>0 of 32</b> reference tone marks are reproduced: <b>28</b> missing on a matching base letter, <b>4</b> on a substituted base letter, <b>0</b> base-deleted. Language-based <span class="mono">analysis_group</span>s are the default view; mixed-language task categories are preserved as a historical toggle.</div>
+  <div class="callout" style="margin-bottom:var(--s-4)"><b>Primary endpoint (E2, conditional on single-annotator unreviewed references):</b> Across the 4 Igbo tonal pilot clips (06–09), references carry <b>32</b> tone-marked letters and the output carries <b>3</b> (all in clip 09, whose reference has none). Under base-letter-aware alignment, <b>0 of 32</b> reference tone marks are reproduced: <b>28</b> missing on a matching base letter, <b>4</b> on a substituted base letter, <b>0</b> base-deleted. Language-based <span class="mono">analysis_group</span>s are the default view; mixed-language task categories are preserved as a historical toggle.</div>
 
   <div class="tabs" role="tablist" id="tabs">
     <button class="tab" role="tab" aria-selected="true" data-p="p1">1. Clip by clip</button>
@@ -90,8 +89,8 @@
   <section class="panel" id="p1">
     <div class="split">
       <div class="card">
-        <div class="controls" style="margin-bottom:8px">
-          <div class="ctl" style="min-width:auto"><label>Sidebar grouping</label><div class="seg" id="sideGrpSeg"><button data-v="group" aria-pressed="true">Language groups</button><button data-v="cat" aria-pressed="false">Historical</button></div></div>
+        <div class="controls">
+          <div class="ctl"><label>Sidebar grouping</label><div class="seg" id="sideGrpSeg"><button data-v="group" aria-pressed="true">Language groups</button><button data-v="cat" aria-pressed="false">Historical</button></div></div>
         </div>
         <div class="cliplist" id="clipList" role="listbox" aria-label="Clips" style="padding:0"></div>
       </div>
@@ -103,22 +102,22 @@
           <span class="lbl">Reference transcript (single annotator, unreviewed)</span>
           <div class="said" id="said"></div>
           <span class="lbl">Reference with tone marks removed (dot-below kept)</span>
-          <div class="said" id="blind" style="font-size:1.1rem"></div>
+          <div class="said" id="blind" style="font-size:var(--t-l)"></div>
           <span class="lbl">What the model wrote</span>
           <div class="said" id="wrote"></div>
-          <div class="controls" style="margin:14px 0 0">
-            <div class="ctl" style="min-width:auto"><label>Highlight &amp; alignment family</label><div class="seg" id="hlSeg"><button data-v="all" aria-pressed="true">all marks</button><button data-v="tone" aria-pressed="false">tone only</button><button data-v="dot" aria-pressed="false">dot-below only</button></div></div>
+          <div class="controls">
+            <div class="ctl"><label>Highlight &amp; alignment family</label><div class="seg" id="hlSeg"><button data-v="all" aria-pressed="true">all marks</button><button data-v="tone" aria-pressed="false">tone only</button><button data-v="dot" aria-pressed="false">dot-below only</button></div></div>
           </div>
           <div class="legend"><span><i class="sw-tone"></i>tone mark (grave, acute)</span><span><i class="sw-dot"></i>dot-below letter (ị ọ ụ)</span><span><i class="sw-both"></i>both on one letter</span></div>
         </div>
         <div class="card">
           <div class="grid kpis" id="clipK"></div>
-          <div class="small" id="clipNote" style="margin-top:10px"></div>
+          <div class="small" id="clipNote"></div>
           <span class="lbl">Transcription error profiles (Levenshtein CER &amp; WER)</span>
           <div class="grid kpis" id="clipErrK"></div>
-          <div class="row-head" style="margin-top:14px"><span class="lbl" style="margin:0">Base-letter-aware alignment (<span id="clipAlFam">all marks</span>)</span><span class="small" id="clipAmb"></span></div>
+          <div class="row-head"><span class="lbl" style="margin:0">Base-letter-aware alignment (<span id="clipAlFam">all marks</span>)</span><span class="small" id="clipAmb"></span></div>
           <div class="grid kpis" id="clipAlignK"></div>
-          <div id="clipAlign" style="margin-top:10px"></div>
+          <div id="clipAlign"></div>
         </div>
       </div>
     </div>
@@ -129,24 +128,24 @@
     <div class="card">
       <div class="row-head"><h2>Counts, pooled rates &amp; leave-one-clip-out ranges</h2><span class="small" id="countCheck"></span></div>
       <div class="controls">
-        <div class="ctl" style="min-width:auto"><label>Grouping</label><div class="seg" id="grpModeSeg"><button data-v="group" aria-pressed="true">Language groups (current)</button><button data-v="cat" aria-pressed="false">Task categories (historical)</button></div></div>
-        <div class="ctl" style="min-width:auto"><label>Mark family</label><div class="seg" id="famSeg"><button data-v="tone" aria-pressed="true">Tone only</button><button data-v="dot" aria-pressed="false">Dot-below</button><button data-v="all" aria-pressed="false">All marks</button></div></div>
-        <div class="ctl" style="min-width:auto"><label>Count metric</label>
+        <div class="ctl"><label>Grouping</label><div class="seg" id="grpModeSeg"><button data-v="group" aria-pressed="true">Language groups (current)</button><button data-v="cat" aria-pressed="false">Task categories (historical)</button></div></div>
+        <div class="ctl"><label>Mark family</label><div class="seg" id="famSeg"><button data-v="tone" aria-pressed="true">Tone only</button><button data-v="dot" aria-pressed="false">Dot-below</button><button data-v="all" aria-pressed="false">All marks</button></div></div>
+        <div class="ctl"><label>Count metric</label>
           <div class="seg" id="metSeg"><button data-v="drop" aria-pressed="true">Drop rate</button><button data-v="net" aria-pressed="false">Net loss</button><button data-v="added" aria-pressed="false">Added rate</button><button data-v="der" aria-pressed="false">DER</button></div></div>
-        <div class="ctl" style="min-width:auto"><label>Table text-error profile</label>
+        <div class="ctl"><label>Table text-error profile</label>
           <div class="seg" id="cerSeg"></div></div>
       </div>
       <div style="overflow-x:auto"><svg class="chart" style="min-width:580px" id="scoreSvg" role="img" aria-label="Score by group with leave-one-clip-out range"></svg></div>
       <div class="legend"><span><i style="background:var(--c-a)"></i>pooled rate (bar)</span><span><i style="background:var(--ink);height:3px;vertical-align:3px"></i>leave-one-clip-out (LOO) range — not a confidence interval</span></div>
-      <div class="small" id="metDef" style="margin:8px 0 10px"></div>
+      <div class="small" id="metDef"></div>
       <div style="overflow-x:auto"><table class="t" id="scoreTable"></table></div>
-      <div class="callout" style="margin-top:10px"><b>Why no error bars?</b> Under <span class="mono">docs/ANALYSIS_SPEC.md</span> &sect;6.4, an interval requires both a language-based reporting unit <i>and</i> at least <b>10 informative clips</b> (clips carrying &ge;1 expected mark). No group reaches 10 informative clips (largest is <span class="mono">igbo_other</span> at 7 for all/dot, 1 for tone; <span class="mono">igbo_tonal_pilot</span> has 3), and <span class="mono">overall</span> / historical categories aggregate languages and export chains. All bootstrap CIs and paired contrasts are therefore <b>withdrawn</b>; bars show counts + LOO sensitivity ranges only.</div>
+      <div class="callout"><b>Why no error bars?</b> Under <span class="mono">docs/ANALYSIS_SPEC.md</span> &sect;6.4, an interval requires both a language-based reporting unit <i>and</i> at least <b>10 informative clips</b> (clips carrying &ge;1 expected mark). No group reaches 10 informative clips (largest is <span class="mono">igbo_other</span> at 7 for all/dot, 1 for tone; <span class="mono">igbo_tonal_pilot</span> has 3), and <span class="mono">overall</span> / historical categories aggregate languages and export chains. All bootstrap CIs and paired contrasts are therefore <b>withdrawn</b>; bars show counts + LOO sensitivity ranges only.</div>
     </div>
     <div class="card">
-      <div class="row-head"><h2>Why one group gives different count metrics</h2><div class="ctl" style="min-width:auto"><div class="seg" id="whySeg"></div></div></div>
+      <div class="row-head"><h2>Why one group gives different count metrics</h2><div class="ctl"><div class="seg" id="whySeg"></div></div></div>
       <div id="whyViz"></div>
-      <div class="eqs" id="whyEq" style="margin-top:6px"></div>
-      <div class="callout" id="whyNote" style="margin-top:10px"></div>
+      <div class="eqs" id="whyEq"></div>
+      <div class="callout" id="whyNote"></div>
     </div>
   </section>
 
@@ -155,9 +154,9 @@
     <div class="card">
       <div class="row-head"><h2>Tone marks vs dot-below letters, by group</h2><div class="seg" id="typeGrpSeg"><button data-v="group" aria-pressed="true">Language groups (current)</button><button data-v="cat" aria-pressed="false">Task categories (historical)</button></div></div>
       <div class="small">Every marked letter split by kind: tone only (grave/acute), both (dot-below + tone), or dot-below only (ị, ọ, ụ, Yoruba ẹ, ṣ). Separating language groups immediately isolates the 4 Igbo tonal clips (32 &rarr; 3 tone letters) from the 2 Yoruba controls (11 &rarr; 2) and French <span class="mono">à</span> (1 &rarr; 0).</div>
-      <div style="overflow-x:auto;margin-top:10px"><svg class="chart" id="typeSvg" role="img" aria-label="Mark types by group" style="min-width:560px"></svg></div>
+      <div style="overflow-x:auto"><svg class="chart" id="typeSvg" role="img" aria-label="Mark types by group" style="min-width:560px"></svg></div>
       <div class="legend"><span><i class="sw-tone"></i>tone mark only</span><span><i class="sw-both"></i>dot-below and tone</span><span><i class="sw-dot"></i>dot-below only</span></div>
-      <div class="callout" id="typeNote" style="margin-top:10px"></div>
+      <div class="callout" id="typeNote"></div>
     </div>
     <div class="card">
       <h2>Written tone variants vs annotator inconsistency</h2>
@@ -166,7 +165,7 @@
       <div class="collide" id="collide"></div>
       <span class="lbl">Cross-clip orthographic inconsistency (same word, different marking)</span>
       <div class="collide" id="inconsist"></div>
-      <div class="callout" id="collideNote" style="margin-top:10px"></div>
+      <div class="callout" id="collideNote"></div>
     </div>
   </section>
 
@@ -175,26 +174,26 @@
     <div class="card">
       <div class="row-head"><h2>Base-letter-aware mark alignment (Primary endpoint)</h2><span class="badge simulated">8-class alignment</span></div>
       <div class="small">Reference and output are aligned on base letters first (Needleman-Wunsch, match +2, mismatch &minus;1, gap &minus;1). In the repaired <b>base-letter-aware</b> rule, a reference mark is only judged when its base letter matches; marks on mis-heard or deleted letters are broken out separately as <span class="mono">base_substituted</span> and <span class="mono">base_deleted</span> instead of being credited or conflated.</div>
-      <div class="controls" style="margin-top:12px">
-        <div class="ctl" style="min-width:auto"><label>Mark family</label><div class="seg" id="alFamSeg"><button data-v="tone" aria-pressed="true">Tone only (primary)</button><button data-v="dot" aria-pressed="false">Dot-below</button><button data-v="all" aria-pressed="false">All marks</button></div></div>
-        <div class="ctl" style="min-width:auto"><label>Rule</label><div class="seg" id="alRuleSeg"><button data-v="aware" aria-pressed="true">Base-letter-aware (current)</button><button data-v="legacy" aria-pressed="false">Legacy base-blind</button></div></div>
-        <div class="ctl" style="min-width:auto"><label>Group</label><div class="seg" id="alSeg"></div></div>
+      <div class="controls">
+        <div class="ctl"><label>Mark family</label><div class="seg" id="alFamSeg"><button data-v="tone" aria-pressed="true">Tone only (primary)</button><button data-v="dot" aria-pressed="false">Dot-below</button><button data-v="all" aria-pressed="false">All marks</button></div></div>
+        <div class="ctl"><label>Rule</label><div class="seg" id="alRuleSeg"><button data-v="aware" aria-pressed="true">Base-letter-aware (current)</button><button data-v="legacy" aria-pressed="false">Legacy base-blind</button></div></div>
+        <div class="ctl"><label>Group</label><div class="seg" id="alSeg"></div></div>
       </div>
       <div id="alViz"></div>
-      <div class="grid kpis" id="alK" style="margin-top:8px"></div>
-      <div class="callout" id="alNote" style="margin-top:10px"></div>
+      <div class="grid kpis" id="alK"></div>
+      <div class="callout" id="alNote"></div>
     </div>
-    <div class="grid two" style="margin-top:14px">
+    <div class="mt grid two">
       <div class="card">
         <h2>Mark confusion matrix (matching base letters)</h2>
         <div class="small">Rows: reference mark on a letter. Columns: model mark on the aligned letter (when base letter matches under the repaired rule).</div>
-        <div style="overflow-x:auto;margin-top:8px"><table class="t" id="confTable"></table></div>
-        <div class="small" id="confNote" style="margin-top:8px"></div>
+        <div style="overflow-x:auto"><table class="t" id="confTable"></table></div>
+        <div class="small" id="confNote"></div>
       </div>
       <div class="card">
         <h2>Alignment ambiguity (<span class="mono">n_optimal_alignments</span>)</h2>
         <div class="small">Count of equally scoring optimal alignments under the DP scoring rule. <b>1</b> means unique (true for all 4 Igbo tonal pilot clips 06–09); &gt;1 means tie-breaks can affect individual letter pairings (up to <b>480</b> for French clip 19).</div>
-        <div style="overflow-x:auto;margin-top:8px;max-height:300px;overflow-y:auto"><table class="t" id="ambTable"></table></div>
+        <div style="overflow-x:auto;max-height:300px;overflow-y:auto"><table class="t" id="ambTable"></table></div>
       </div>
     </div>
   </section>
@@ -204,31 +203,31 @@
     <div class="card">
       <div class="row-head"><h2>Exact discrete resample distribution &amp; the 10-clip floor</h2><span class="badge simulated">exact DP, no seed</span></div>
       <div class="small">With n small, you don't need Monte Carlo draws at all: every resample multiset has an exact multinomial probability enumerated by dynamic programming (<span class="mono">exact_resample_distribution</span>). Look how coarse the discrete support is — and why <span class="mono">ANALYSIS_SPEC.md</span> &sect;6.4 withdraws intervals whenever a reporting unit has fewer than <b>10 informative clips</b>.</div>
-      <div class="controls" style="margin-top:10px">
-        <div class="ctl" style="min-width:auto"><label>Group</label><div class="seg" id="exGrpSeg"></div></div>
-        <div class="ctl" style="min-width:auto"><label>Mark family</label><div class="seg" id="exFamSeg"><button data-v="all" aria-pressed="true">All marks</button><button data-v="tone" aria-pressed="false">Tone only</button><button data-v="dot" aria-pressed="false">Dot-below</button></div></div>
+      <div class="controls">
+        <div class="ctl"><label>Group</label><div class="seg" id="exGrpSeg"></div></div>
+        <div class="ctl"><label>Mark family</label><div class="seg" id="exFamSeg"><button data-v="all" aria-pressed="true">All marks</button><button data-v="tone" aria-pressed="false">Tone only</button><button data-v="dot" aria-pressed="false">Dot-below</button></div></div>
       </div>
       <div class="grid kpis" id="exK" data-check-ok></div>
-      <div style="overflow-x:auto;margin-top:10px"><svg class="chart" style="min-width:560px" id="exSvg" role="img" aria-label="Exact resample distribution PMF"></svg></div>
+      <div style="overflow-x:auto"><svg class="chart" style="min-width:560px" id="exSvg" role="img" aria-label="Exact resample distribution PMF"></svg></div>
       <div class="legend"><span><i style="background:var(--c-c)"></i>exact resample probability mass</span><span><i style="background:var(--c-a)"></i>point estimate</span><span><i style="background:var(--good);opacity:.35"></i>leave-one-clip-out (LOO) range</span></div>
-      <div class="callout" id="exNote" data-check-ok style="margin-top:10px"></div>
+      <div class="callout" id="exNote" data-check-ok></div>
     </div>
     <div class="card">
       <div class="row-head"><h2>Does character error rate see tone loss?</h2>
-        <div class="ctl" style="min-width:auto"><div class="seg" id="scatSeg"></div></div></div>
+        <div class="ctl"><div class="seg" id="scatSeg"></div></div></div>
       <div class="small">One dot per clip with expected marks (n = 18 dependent clips). Switch between Levenshtein normalization profiles (<span class="mono">strict</span>, <span class="mono">tone_stripped</span>, <span class="mono">base_letters</span>, <span class="mono">legacy</span>) and the CSV's original <span class="mono">difflib</span> score to separate base-letter errors from mark loss.</div>
       <div style="overflow-x:auto"><svg class="chart" style="min-width:520px" id="scatSvg" role="img" aria-label="CER against drop rate"></svg></div>
       <div class="legend" id="scatLegend"></div>
-      <div class="callout" id="scatNote" style="margin-top:10px"></div>
+      <div class="callout" id="scatNote"></div>
     </div>
     <div class="card">
       <h2>What this can and cannot show</h2>
-      <div class="grid two" style="margin-top:6px">
-        <div><h3 style="color:var(--good)">What it supports (up to E2)</h3><ul class="small" style="margin:6px 0 0 18px;padding:0;color:var(--ink)">
+      <div class="grid two">
+        <div><h3 style="color:var(--good)">What it supports (up to E2)</h3><ul class="small" style="margin:var(--s-2) 0 0 var(--s-4);padding:0;color:var(--ink)">
           <li>Conditional on the author's references, the output text on the 4 Igbo tonal clips carries 3 tone marks against 32 in the references, and <b>0 of 32</b> are reproduced under base-letter-aware alignment (28 missing on a matching base letter, 4 on substituted base letters; optimal alignment unique for all 4 clips).</li>
           <li>Separating <span class="mono">strict</span> CER (0.416 on <span class="mono">igbo_tonal_pilot</span>) from <span class="mono">tone_stripped</span> (0.197) and <span class="mono">base_letters</span> (0.121) shows that transcription errors and mark loss occur together.</li>
           <li>Exact DP resampling shows why small-n clip groups produce coarse discrete supports (e.g. 169 distinct rates across 6 clips) and cannot justify population error bars.</li></ul></div>
-        <div><h3 style="color:var(--bad)">What it does not show</h3><ul class="small" style="margin:6px 0 0 18px;padding:0;color:var(--ink)">
+        <div><h3 style="color:var(--bad)">What it does not show</h3><ul class="small" style="margin:var(--s-2) 0 0 var(--s-4);padding:0;color:var(--ink)">
           <li>General Igbo ASR performance: one speaker (Afikpo Igbo), 21 clips, one session/device, one model (<span class="mono">omnilingual-asr 0.1.0</span> also ignores <span class="mono">lang</span> for CTC models).</li>
           <li>Acoustic tone perception or causal mechanism: clip 09 is flatter than clip 08 (F0 SD 1.59 vs 2.71 st, one production each), not proven monotone, and added dot-below letters there may be valid orthography.</li>
           <li>Reference correctness, glosses, or minimal-pair contrasts: single annotator, no independent fluent-Igbo review (<span class="mono">U-1</span>); clip 06's exploratory F0 check did not show four distinct contours.</li>
@@ -247,19 +246,19 @@
         <div><label for="ownOut">What the model wrote</label><textarea id="ownOut" maxlength="400" spellcheck="false" autocomplete="off"></textarea></div>
       </div>
       <div class="controls">
-        <div class="ctl" style="min-width:auto"><label>Start from an example</label><div class="seg" id="ownEx"><button data-v="8" type="button">Igbo, clip 08</button><button data-v="10" type="button">Yoruba, clip 10</button><button data-v="vi" type="button">Vietnamese, made up</button></div></div>
-        <div class="ctl" style="min-width:auto"><label>Count</label><div class="seg" id="ownFam"><button data-v="any" aria-pressed="true" type="button">Every mark</button><button data-v="tone" aria-pressed="false" type="button">Grave, acute, macron</button><button data-v="dot" aria-pressed="false" type="button">Dot below</button></div></div>
+        <div class="ctl"><label>Start from an example</label><div class="seg" id="ownEx"><button data-v="8" type="button">Igbo, clip 08</button><button data-v="10" type="button">Yoruba, clip 10</button><button data-v="vi" type="button">Vietnamese, made up</button></div></div>
+        <div class="ctl"><label>Count</label><div class="seg" id="ownFam"><button data-v="any" aria-pressed="true" type="button">Every mark</button><button data-v="tone" aria-pressed="false" type="button">Grave, acute, macron</button><button data-v="dot" aria-pressed="false" type="button">Dot below</button></div></div>
         <button class="btn" id="ownClear" type="button">Clear</button>
       </div>
       <div class="grid kpis" id="ownK"></div>
-      <div class="callout" id="ownNote" style="margin-top:12px"></div>
+      <div class="callout" id="ownNote"></div>
       <span class="lbl">Letter by letter (correct text above, model below)</span>
       <div class="pairs" id="ownPairs"></div>
-      <div class="legend" style="margin-top:10px"><span><i style="background:var(--c-b)"></i>mark kept</span><span><i style="background:var(--c-c)"></i>changed, or only part kept (ọ̀ to ọ)</span><span><i style="background:var(--c-a)"></i>mark missing</span><span><i style="background:var(--c-d)"></i>mark added</span><span><i style="background:var(--bad)"></i>marked, but the letter itself is wrong</span></div>
+      <div class="legend"><span><i style="background:var(--c-b)"></i>mark kept</span><span><i style="background:var(--c-c)"></i>changed, or only part kept (ọ̀ to ọ)</span><span><i style="background:var(--c-a)"></i>mark missing</span><span><i style="background:var(--c-d)"></i>mark added</span><span><i style="background:var(--bad)"></i>marked, but the letter itself is wrong</span></div>
     </div>
     <div class="card">
       <h2>How to read this</h2>
-      <ul class="small" style="margin:6px 0 0 18px;padding:0;color:var(--ink)">
+      <ul class="small" style="padding:0;color:var(--ink)">
         <li>Letters are matched first, ignoring marks, capitals, spaces and punctuation. A mark counts as kept only if its letter is right.</li>
         <li>Text stored in different Unicode forms is treated as the same. <a href="../tone-marks-in-text/">Why that matters</a>.</li>
         <li>Marks that are not in Unicode as separate marks, such as the bar in &ldquo;đ&rdquo;, count as part of the letter.</li>
@@ -625,8 +624,8 @@ function drawScore() {
       b += `<line x1="${cx}" x2="${cx}" y1="${y(s.loo[0])}" y2="${y(s.loo[1])}" stroke="var(--ink)" stroke-width="2"/><line x1="${cx - 7}" x2="${cx + 7}" y1="${y(s.loo[0])}" y2="${y(s.loo[0])}" stroke="var(--ink)" stroke-width="2"/><line x1="${cx - 7}" x2="${cx + 7}" y1="${y(s.loo[1])}" y2="${y(s.loo[1])}" stroke="var(--ink)" stroke-width="2"/>`;
     }
     const topY = Math.min(y(0), y(s.val), Number.isFinite(s.loo[1]) ? y(s.loo[1]) : y(s.val));
-    b += `<text x="${cx}" y="${Math.max(12, topY - 7)}" text-anchor="middle" class="lbl-strong lbl-halo" style="font-size:11px">${pct(s.val)}</text>`;
-    b += `<text x="${cx}" y="${H - 36}" text-anchor="middle" class="lbl-strong" style="font-size:10.5px">${s.g.name}</text>`;
+    b += `<text x="${cx}" y="${Math.max(12, topY - 7)}" text-anchor="middle" class="lbl-strong lbl-halo" style="font-size:var(--t-xs)">${pct(s.val)}</text>`;
+    b += `<text x="${cx}" y="${H - 36}" text-anchor="middle" class="lbl-strong" style="font-size:var(--t-xs)">${s.g.name}</text>`;
     b += `<text x="${cx}" y="${H - 22}" text-anchor="middle">${s.T.n} clips (${s.T.inf} inf.)</text>`;
     b += `<text x="${cx}" y="${H - 9}" text-anchor="middle">E=${s.T.E}</text>`;
   });
@@ -680,8 +679,8 @@ function initTypes() {
   });
   const withinKeys = new Set(within.map((x) => x.key));
   const incons = [...cross.entries()].filter(([k, v]) => v.forms.size > 1 && !withinKeys.has(k)).map(([k, v]) => ({ key: k, forms: [...v.forms].sort(), clips: [...v.clips].sort() }));
-  $('collide').innerHTML = within.map((x) => `<div class="g"><b>${esc(x.key)} <span class="small">(clip ${x.clip_id})</span></b>${x.forms.map((w) => `<span class="m-tone" style="margin-right:8px;font-size:1.05rem">${esc(w)}</span>`).join('')}<div class="small" style="margin-top:4px">${x.forms.length} written patterns share one tone-stripped spelling</div></div>`).join('');
-  $('inconsist').innerHTML = incons.map((x) => `<div class="g"><b>${esc(x.key)} <span class="small">(clips ${x.clips.join(', ')})</span></b>${x.forms.map((w) => `<span class="m-dot" style="margin-right:8px;font-size:1.05rem">${esc(w)}</span>`).join('')}<div class="small" style="margin-top:4px">Same word marked inconsistently across clips</div></div>`).join('');
+  $('collide').innerHTML = within.map((x) => `<div class="g"><b>${esc(x.key)} <span class="small">(clip ${x.clip_id})</span></b>${x.forms.map((w) => `<span class="m-tone" style="margin-right:8px;font-size:var(--t-l)">${esc(w)}</span>`).join('')}<div class="small" style="margin-top:4px">${x.forms.length} written patterns share one tone-stripped spelling</div></div>`).join('');
+  $('inconsist').innerHTML = incons.map((x) => `<div class="g"><b>${esc(x.key)} <span class="small">(clips ${x.clips.join(', ')})</span></b>${x.forms.map((w) => `<span class="m-dot" style="margin-right:8px;font-size:var(--t-l)">${esc(w)}</span>`).join('')}<div class="small" style="margin-top:4px">Same word marked inconsistently across clips</div></div>`).join('');
   $('collideNote').innerHTML = `Clips 06 (<span class="mono">akwa</span>, 4 written patterns) and 07 (<span class="mono">oke</span>, 2 tone-only patterns plus <span class="mono">ọkè</span> which also differs by dot-below) produce zero tone marks in the output and do not vary by pattern. Glosses and minimal-pair claims remain withheld (<b>E0</b>) pending fluent-Igbo review, and clip 06's exploratory F0 check did not show four distinct contours. Separately, <span class="mono">nna/nnà</span> and <span class="mono">na-eri/nà-èrì</span> are <b>not</b> different words — they reflect inconsistent single-annotator marking across clips.`;
 }
 function drawTypes() {
@@ -695,7 +694,7 @@ function drawTypes() {
   const max = Math.max(1, ...sums.flatMap((s) => [s.a, s.b].map((o) => o.tone + o.both + o.dot)));
   let b = '', yy = 10;
   sums.forEach((s) => {
-    b += `<text x="0" y="${yy + 26}" class="lbl-strong" style="font-size:12px">${s.g.name}</text>`;
+    b += `<text x="0" y="${yy + 26}" class="lbl-strong" style="font-size:var(--t-xs)">${s.g.name}</text>`;
     [['reference', s.a], ['model output', s.b]].forEach(([lab, o], i) => {
       let x = x0; const y = yy + i * 24;
       [['tone', 'var(--warn)'], ['both', 'var(--c-d)'], ['dot', 'var(--c-c)']].forEach(([k, c]) => {

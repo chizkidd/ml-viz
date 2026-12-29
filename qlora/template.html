@@ -18,11 +18,10 @@
 <!--share:end-->
 <!--__THEME__-->
 <style>
-  .formula { font: .85rem var(--mono); background: var(--surface-2); padding: 8px 10px; border-radius: 8px; overflow-x: auto; white-space: nowrap; }
-  canvas.mat { width: 100%; aspect-ratio: 1; image-rendering: pixelated; display: block; border-radius: 8px; }
-  .mats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
-  .mats h3 { margin: 6px 0 0; font-size: .92rem; }
-  .ans { white-space: pre-wrap; overflow-wrap: anywhere; font-size: .88rem; background: var(--surface-2); border-radius: 10px; padding: 12px; max-height: 380px; overflow-y: auto; }
+  canvas.mat { width: 100%; aspect-ratio: 1; image-rendering: pixelated; display: block; border-radius: var(--r-m); }
+  .mats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s-3); }
+  .mats h3 { margin: var(--s-2) 0 0; font-size: var(--t-m); }
+  .ans { white-space: pre-wrap; overflow-wrap: anywhere; font-size: var(--t-m); background: var(--surface-2); border-radius: var(--r-m); padding: var(--s-3); max-height: 380px; overflow-y: auto; }
   .ans mark { background: none; color: var(--bad); text-decoration: underline; text-decoration-thickness: 1px; }
   .hot-row td { background: var(--surface-2); font-weight: 600; }
 </style>
@@ -50,20 +49,20 @@
     <div class="card">
       <h2>Sixteen values for every weight <span class="badge simulated">computed live</span></h2>
       <div class="small">With 4 bits, each weight must become one of 16 levels. Weights are cut into blocks, each block is scaled by its largest value, and every weight moves to the nearest level. These 4,096 weights are made up, drawn from a bell curve, which real weights often resemble.</div>
-      <div class="controls" style="margin-top:12px">
-        <div class="ctl" style="min-width:auto"><label>Levels</label><div class="seg" id="qK"><button data-v="nf4" aria-pressed="true" type="button">NF4 (QLoRA)</button><button data-v="int4" aria-pressed="false" type="button">Evenly spaced</button></div></div>
-        <div class="ctl" style="min-width:auto"><label>Weights per block</label><div class="seg" id="qB"><button data-v="16" aria-pressed="false" type="button">16</button><button data-v="64" aria-pressed="true" type="button">64</button><button data-v="256" aria-pressed="false" type="button">256</button><button data-v="4096" aria-pressed="false" type="button">all</button></div></div>
-        <div class="ctl" style="min-width:auto"><label>Outliers</label><div class="seg" id="qO"><button data-v="0" aria-pressed="true" type="button">None</button><button data-v="40" aria-pressed="false" type="button">1% are 8x larger</button></div></div>
+      <div class="controls">
+        <div class="ctl"><label>Levels</label><div class="seg" id="qK"><button data-v="nf4" aria-pressed="true" type="button">NF4 (QLoRA)</button><button data-v="int4" aria-pressed="false" type="button">Evenly spaced</button></div></div>
+        <div class="ctl"><label>Weights per block</label><div class="seg" id="qB"><button data-v="16" aria-pressed="false" type="button">16</button><button data-v="64" aria-pressed="true" type="button">64</button><button data-v="256" aria-pressed="false" type="button">256</button><button data-v="4096" aria-pressed="false" type="button">all</button></div></div>
+        <div class="ctl"><label>Outliers</label><div class="seg" id="qO"><button data-v="0" aria-pressed="true" type="button">None</button><button data-v="40" aria-pressed="false" type="button">1% are 8x larger</button></div></div>
       </div>
       <svg class="chart" id="qHist" role="img" aria-label="Weights after scaling, with the 16 levels marked"></svg>
       <div class="legend"><span><i style="background:var(--c-c);opacity:.5"></i>weights, after scaling by their block's largest</span><span><i style="background:var(--c-b)"></i>the levels, as tall as the share of weights that land there</span></div>
-      <div class="grid kpis" id="qKpi" style="margin-top:12px"></div>
-      <div class="callout" id="qNote" style="margin-top:12px"></div>
+      <div class="grid kpis" id="qKpi"></div>
+      <div class="callout" id="qNote"></div>
     </div>
     <div class="card">
       <h2>Error by block size <span class="badge simulated">computed live</span></h2>
       <svg class="chart" id="qErr" role="img" aria-label="Rounding error against block size for two sets of levels"></svg>
-      <div class="callout" id="qErrNote" style="margin-top:10px"></div>
+      <div class="callout" id="qErrNote"></div>
     </div>
   </section>
 
@@ -71,24 +70,24 @@
     <div class="card">
       <h2>A big change from two thin matrices <span class="badge simulated">computed live</span></h2>
       <div class="small">Fine-tuning wants to change a weight matrix. LoRA only allows changes that are a tall thin matrix times a short wide one. The rank is how thin. The wanted change below is made up: a few strong directions plus noise.</div>
-      <div class="formula" style="margin-top:10px">output = x &middot; W (frozen, 4-bit) + x &middot; A &middot; B &middot; (alpha / rank)</div>
-      <div class="controls" style="margin-top:12px">
+      <div class="formula">output = x &middot; W (frozen, 4-bit) + x &middot; A &middot; B &middot; (alpha / rank)</div>
+      <div class="controls">
         <div class="ctl" style="min-width:min(300px,100%)"><label for="lR">Rank <span class="val" id="vLR"></span></label><input type="range" id="lR" min="1" max="24" value="2"></div>
-        <div class="ctl" style="min-width:auto"><label>Strong directions in the wanted change</label><div class="seg" id="lT"><button data-v="1" aria-pressed="false" type="button">1</button><button data-v="4" aria-pressed="true" type="button">4</button><button data-v="12" aria-pressed="false" type="button">12</button></div></div>
+        <div class="ctl"><label>Strong directions in the wanted change</label><div class="seg" id="lT"><button data-v="1" aria-pressed="false" type="button">1</button><button data-v="4" aria-pressed="true" type="button">4</button><button data-v="12" aria-pressed="false" type="button">12</button></div></div>
       </div>
       <div class="mats">
         <div><canvas class="mat" id="mW" width="24" height="24" role="img" aria-label="Wanted change"></canvas><h3>Wanted change</h3></div>
         <div><canvas class="mat" id="mL" width="24" height="24" role="img" aria-label="Best low-rank change"></canvas><h3 id="hL"></h3></div>
         <div><canvas class="mat" id="mE" width="24" height="24" role="img" aria-label="What is missed"></canvas><h3>What is missed</h3></div>
       </div>
-      <div class="grid kpis" id="lK" style="margin-top:12px"></div>
-      <svg class="chart" id="lErr" style="margin-top:10px" role="img" aria-label="Share of the change missed against rank"></svg>
-      <div class="callout" id="lNote" style="margin-top:10px"></div>
+      <div class="grid kpis" id="lK"></div>
+      <svg class="chart" id="lErr" role="img" aria-label="Share of the change missed against rank"></svg>
+      <div class="callout" id="lNote"></div>
     </div>
     <div class="card">
       <h2>In the real model <span class="badge published">from the shapes</span></h2>
       <div class="small">Trainable values when all seven linear layers of every Llama 3.2 3B block get an add-on. The highlighted row is the rank used in the run; its count matches the training log.</div>
-      <div style="overflow-x:auto;margin-top:8px"><table class="t" id="lTable"></table></div>
+      <div style="overflow-x:auto"><table class="t" id="lTable"></table></div>
     </div>
   </section>
 
@@ -96,14 +95,14 @@
     <div class="card">
       <h2>What has to fit on the GPU <span class="badge published">formula</span></h2>
       <div class="small">Memory before a single token goes through. Activations, padding and library overhead come on top, so treat these as the minimum. Training uses AdamW with 32-bit states.</div>
-      <div class="controls" style="margin-top:12px">
+      <div class="controls">
         <div class="ctl"><label for="mM">Model</label><select id="mM"></select></div>
-        <div class="ctl" style="min-width:auto"><label>Add-on rank</label><div class="seg" id="mR"><button data-v="8" aria-pressed="false" type="button">8</button><button data-v="16" aria-pressed="false" type="button">16</button><button data-v="64" aria-pressed="true" type="button">64</button></div></div>
-        <div class="ctl" style="min-width:auto"><label>GPU</label><div class="seg" id="mG"><button data-v="16" aria-pressed="false" type="button">16 GB</button><button data-v="24" aria-pressed="true" type="button">24 GB</button><button data-v="80" aria-pressed="false" type="button">80 GB</button></div></div>
+        <div class="ctl"><label>Add-on rank</label><div class="seg" id="mR"><button data-v="8" aria-pressed="false" type="button">8</button><button data-v="16" aria-pressed="false" type="button">16</button><button data-v="64" aria-pressed="true" type="button">64</button></div></div>
+        <div class="ctl"><label>GPU</label><div class="seg" id="mG"><button data-v="16" aria-pressed="false" type="button">16 GB</button><button data-v="24" aria-pressed="true" type="button">24 GB</button><button data-v="80" aria-pressed="false" type="button">80 GB</button></div></div>
       </div>
       <svg class="chart" id="memChart" role="img" aria-label="Memory by part for three ways to fine-tune"></svg>
       <div class="legend"><span><i style="background:var(--c-c)"></i>model weights</span><span><i style="background:var(--c-b)"></i>add-ons</span><span><i style="background:var(--c-d)"></i>gradients</span><span><i style="background:var(--c-a)"></i>optimizer states</span><span>dashed: GPU memory</span></div>
-      <div class="callout" id="memNote" style="margin-top:10px"></div>
+      <div class="callout" id="memNote"></div>
     </div>
   </section>
 
@@ -113,14 +112,14 @@
       <div class="small">Llama 3.2 3B, rank 64, 1,875 steps on OpenAssistant conversations, one L4 GPU. Held-out loss is on 128 conversations it never trained on.</div>
       <svg class="chart" id="runChart" role="img" aria-label="Training and held-out loss by step"></svg>
       <div class="legend"><span><i style="background:var(--c-c)"></i>training loss</span><span><i style="background:var(--c-a)"></i>held-out loss while training</span></div>
-      <div class="grid kpis" id="runK" style="margin-top:12px"></div>
-      <div class="callout" id="runNote" style="margin-top:12px"></div>
+      <div class="grid kpis" id="runK"></div>
+      <div class="callout" id="runNote"></div>
     </div>
     <div class="card">
       <h2>Before and after, same question <span class="badge measured">real output</span></h2>
-      <div class="controls" style="margin-top:10px"><div class="ctl" style="min-width:min(420px,100%)"><label for="aQ">Question</label><select id="aQ"></select></div></div>
+      <div class="controls"><div class="ctl" style="min-width:min(420px,100%)"><label for="aQ">Question</label><select id="aQ"></select></div></div>
       <div class="grid two"><div><h3 style="color:var(--c-a)">Base model</h3><div class="ans" id="aB"></div></div><div><h3 style="color:var(--c-b)">After QLoRA</h3><div class="ans" id="aT"></div></div></div>
-      <div class="callout" id="ansNote" style="margin-top:12px"></div>
+      <div class="callout" id="ansNote"></div>
     </div>
   </section>
 

@@ -18,26 +18,26 @@
 <!--share:end-->
 <link rel="stylesheet" href="../shared/theme.css">
 <style>
-  .big { font-size: 5rem; line-height: 1.35; text-align: center; background: var(--surface-2); border-radius: 12px; }
-  .build { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 14px; align-items: start; }
+  .big { font-size: 5rem; line-height: 1.35; text-align: center; background: var(--surface-2); border-radius: var(--r-m); }
+  .build { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: var(--s-4); align-items: start; }
   @media (max-width: 640px) { .build { grid-template-columns: minmax(0, 1fr); } }
-  .way { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 8px 0; border-bottom: 1px solid var(--line); }
-  .way .g { font-size: 1.6rem; min-width: 1.6em; text-align: center; }
-  .way .n { font-size: .82rem; color: var(--muted); }
-  .cp { display: inline-flex; align-items: baseline; gap: 6px; border: 1px solid var(--line); border-radius: 8px; padding: 3px 8px; background: var(--surface-2); }
-  .cp b { font-size: 1.1rem; font-weight: 500; }
-  .cp span { font: 600 11px var(--mono); color: var(--muted); }
+  .way { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2) var(--s-3); padding: var(--s-2) 0; border-bottom: 1px solid var(--line); }
+  .way .g { font-size: var(--t-xl); min-width: 1.6em; text-align: center; }
+  .way .n { font-size: var(--t-s); color: var(--muted); }
+  .cp { display: inline-flex; align-items: baseline; gap: var(--s-2); border: 1px solid var(--line); border-radius: var(--r-m); padding: var(--s-1) var(--s-2); background: var(--surface-2); }
+  .cp b { font-size: var(--t-l); font-weight: 500; }
+  .cp span { font: 600 var(--t-xs) var(--mono); color: var(--muted); }
   .cp.m { border-color: var(--c-a); }
-  .txt { width: 100%; font: 1.05rem var(--sans); padding: 9px 11px; border: 1px solid var(--line); border-radius: 9px; background: var(--surface); color: var(--ink); }
-  .line { font-size: 1.1rem; background: var(--surface-2); border-radius: 10px; padding: 10px 12px; overflow-wrap: anywhere; }
-  .toks { display: flex; flex-wrap: wrap; gap: 4px; }
-  .tk { border-radius: 6px; padding: 3px 7px; font-size: 1rem; white-space: pre; background: color-mix(in srgb, var(--c-c) 16%, var(--surface)); }
+  .txt { width: 100%; min-height: var(--control-h); font: var(--t-l) var(--sans); padding: var(--s-2) var(--s-3); border: 1px solid var(--line-strong); border-radius: var(--r-m); background: var(--surface); color: var(--ink); }
+  .line { font-size: var(--t-l); background: var(--surface-2); border-radius: var(--r-m); padding: var(--s-3) var(--s-3); overflow-wrap: anywhere; }
+  .toks { display: flex; flex-wrap: wrap; gap: var(--s-1); }
+  .tk { border-radius: var(--r-m); padding: var(--s-1) var(--s-2); font-size: var(--t-l); white-space: pre; background: color-mix(in srgb, var(--c-c) 16%, var(--surface)); }
   .tk:nth-child(even) { background: color-mix(in srgb, var(--c-b) 18%, var(--surface)); }
-  .tk.b { font: 600 .8rem/1.6 var(--mono); background: color-mix(in srgb, var(--c-a) 24%, var(--surface)); }
+  .tk.b { font: 600 var(--t-s)/1.6 var(--mono); background: color-mix(in srgb, var(--c-a) 24%, var(--surface)); }
   .tk.u { background: none; outline: 1px dashed var(--bad); color: var(--bad); }
-  .code { font: .84rem/1.6 var(--mono); background: var(--surface-2); padding: 10px 12px; border-radius: 10px; overflow-x: auto; margin: 0; }
+  .code { font: var(--t-m)/1.6 var(--mono); background: var(--surface-2); padding: var(--s-3) var(--s-3); border-radius: var(--r-m); overflow-x: auto; margin: 0; }
   td.low { color: var(--bad); font-weight: 700; }
-  ol.rules { margin: 8px 0 12px; padding-left: 1.3em; } ol.rules li { margin: 5px 0; }
+  ol.rules { margin: var(--s-2) 0 var(--s-3); padding-left: 1.3em; } ol.rules li { margin: var(--s-1) 0; }
 </style>
 <script src="../shared/ui.js"></script>
 <script src="../shared/charts.js"></script>
@@ -63,27 +63,27 @@
     <div class="card">
       <h2>Build a letter <span class="badge simulated">computed live</span></h2>
       <div class="small">Unicode gives many letters a code of their own, and also lets marks be added one at a time. Both are valid, and Unicode treats them as the same letter.</div>
-      <div class="controls" style="margin-top:12px">
-        <div class="ctl" style="min-width:auto"><label>Letter</label><div class="seg" id="lB"><button data-v="a" aria-pressed="false" type="button">a</button><button data-v="e" aria-pressed="false" type="button">e</button><button data-v="i" aria-pressed="false" type="button">i</button><button data-v="o" aria-pressed="true" type="button">o</button><button data-v="u" aria-pressed="false" type="button">u</button><button data-v="m" aria-pressed="false" type="button">m</button><button data-v="n" aria-pressed="false" type="button">n</button></div></div>
-        <div class="ctl" style="min-width:auto"><label>Dot below</label><div class="seg" id="lD"><button data-v="" aria-pressed="false" type="button">No</button><button data-v="1" aria-pressed="true" type="button">Yes</button></div></div>
-        <div class="ctl" style="min-width:auto"><label>Tone</label><div class="seg" id="lT"><button data-v="" aria-pressed="false" type="button">None</button><button data-v="1" aria-pressed="true" type="button">High</button><button data-v="0" aria-pressed="false" type="button">Low</button><button data-v="4" aria-pressed="false" type="button">Step</button></div></div>
+      <div class="controls">
+        <div class="ctl"><label>Letter</label><div class="seg" id="lB"><button data-v="a" aria-pressed="false" type="button">a</button><button data-v="e" aria-pressed="false" type="button">e</button><button data-v="i" aria-pressed="false" type="button">i</button><button data-v="o" aria-pressed="true" type="button">o</button><button data-v="u" aria-pressed="false" type="button">u</button><button data-v="m" aria-pressed="false" type="button">m</button><button data-v="n" aria-pressed="false" type="button">n</button></div></div>
+        <div class="ctl"><label>Dot below</label><div class="seg" id="lD"><button data-v="" aria-pressed="false" type="button">No</button><button data-v="1" aria-pressed="true" type="button">Yes</button></div></div>
+        <div class="ctl"><label>Tone</label><div class="seg" id="lT"><button data-v="" aria-pressed="false" type="button">None</button><button data-v="1" aria-pressed="true" type="button">High</button><button data-v="0" aria-pressed="false" type="button">Low</button><button data-v="4" aria-pressed="false" type="button">Step</button></div></div>
       </div>
       <div class="build"><div class="big" id="lBig"></div><div id="lWays"></div></div>
-      <div class="callout" id="lNote" style="margin-top:12px"></div>
+      <div class="callout" id="lNote"></div>
     </div>
     <div class="card">
       <h2>Which letters have a code of their own? <span class="badge simulated">computed live</span></h2>
       <div class="small">Codes needed for each letter in its shortest form. Anything above 1 can only be written by adding a mark to a letter.</div>
-      <div style="overflow-x:auto;margin-top:8px"><table class="t" id="lTable"></table></div>
-      <div class="callout" id="lTabNote" style="margin-top:10px"></div>
+      <div style="overflow-x:auto"><table class="t" id="lTable"></table></div>
+      <div class="callout" id="lTabNote"></div>
     </div>
     <div class="card">
       <h2>Look inside your own text <span class="badge simulated">computed live</span></h2>
       <div class="small">Type or paste anything. It stays in your browser.</div>
-      <input class="txt" id="tIn" type="text" maxlength="60" style="margin:10px 0" aria-label="Text to inspect" autocomplete="off" spellcheck="false">
-      <div class="controls"><div class="ctl" style="min-width:auto"><label>Convert to</label><div class="seg" id="tF"><button data-v="raw" aria-pressed="true" type="button">As typed</button><button data-v="nfc" aria-pressed="false" type="button">Composed (NFC)</button><button data-v="nfd" aria-pressed="false" type="button">Decomposed (NFD)</button></div></div></div>
+      <input class="txt" id="tIn" type="text" maxlength="60" aria-label="Text to inspect" autocomplete="off" spellcheck="false">
+      <div class="controls"><div class="ctl"><label>Convert to</label><div class="seg" id="tF"><button data-v="raw" aria-pressed="true" type="button">As typed</button><button data-v="nfc" aria-pressed="false" type="button">Composed (NFC)</button><button data-v="nfd" aria-pressed="false" type="button">Decomposed (NFD)</button></div></div></div>
       <div class="toks" id="tOut"></div>
-      <div class="grid kpis" id="tK" style="margin-top:12px"></div>
+      <div class="grid kpis" id="tK"></div>
     </div>
   </section>
 
@@ -91,23 +91,23 @@
     <div class="card">
       <h2>A search that misses words you can see <span class="badge measured">measured</span></h2>
       <div class="small">FLORES-200 is a public benchmark used to test translation. These are its 1,012 test sentences. The bars show words stored in more than one way, and how many uses a plain search for the composed form finds.</div>
-      <div class="controls" style="margin-top:12px"><div class="ctl" style="min-width:auto"><label>Language</label><div class="seg" id="sL"><button data-v="ibo" aria-pressed="true" type="button">Igbo</button><button data-v="yor" aria-pressed="false" type="button">Yoruba</button></div></div></div>
+      <div class="controls"><div class="ctl"><label>Language</label><div class="seg" id="sL"><button data-v="ibo" aria-pressed="true" type="button">Igbo</button><button data-v="yor" aria-pressed="false" type="button">Yoruba</button></div></div></div>
       <div class="grid kpis" id="sK"></div>
-      <svg class="chart" id="sChart" style="margin-top:12px" role="img" aria-label="Uses of each word found and missed by a plain search"></svg>
+      <svg class="chart" id="sChart" role="img" aria-label="Uses of each word found and missed by a plain search"></svg>
       <div class="legend"><span><i style="background:var(--c-b)"></i>found</span><span><i style="background:var(--c-a)"></i>missed, though it looks the same</span></div>
-      <div class="callout" id="sNote" style="margin-top:12px"></div>
+      <div class="callout" id="sNote"></div>
     </div>
     <div class="card">
       <h2>A perfect transcript with a bad score <span class="badge simulated">computed live</span></h2>
       <div class="small">The second line is an exact copy of the first, stored in the other form. Character error rate counts the edits needed to turn one into the other, divided by the length of the first.</div>
-      <div class="controls" style="margin-top:12px">
+      <div class="controls">
         <div class="ctl" style="min-width:min(360px,100%)"><label for="eC">Sentence from my recordings</label><select id="eC" style="max-width:100%"></select></div>
-        <div class="ctl" style="min-width:auto"><label>Before scoring</label><div class="seg" id="eN"><button data-v="0" aria-pressed="true" type="button">Do nothing</button><button data-v="1" aria-pressed="false" type="button">Convert both to NFC</button></div></div>
+        <div class="ctl"><label>Before scoring</label><div class="seg" id="eN"><button data-v="0" aria-pressed="true" type="button">Do nothing</button><button data-v="1" aria-pressed="false" type="button">Convert both to NFC</button></div></div>
       </div>
       <div class="small">Correct text, composed</div><div class="line" id="eA"></div>
-      <div class="small" style="margin-top:8px">Perfect transcript, decomposed</div><div class="line" id="eB"></div>
-      <div class="grid kpis" id="eK" style="margin-top:12px"></div>
-      <div class="callout" id="eNote" style="margin-top:12px"></div>
+      <div class="small">Perfect transcript, decomposed</div><div class="line" id="eB"></div>
+      <div class="grid kpis" id="eK"></div>
+      <div class="callout" id="eNote"></div>
     </div>
   </section>
 
@@ -115,30 +115,30 @@
     <div class="card">
       <h2>What a language model receives <span class="badge measured">real tokenizer output</span></h2>
       <div class="small">Models read tokens, not letters. Orange pieces are raw bytes: the tokenizer had to split a letter into parts. Dashed red pieces were replaced by &ldquo;unknown&rdquo;, so the model never sees them.</div>
-      <div class="controls" style="margin-top:12px">
+      <div class="controls">
         <div class="ctl" style="min-width:min(300px,100%)"><label for="kC">Sentence</label><select id="kC" style="max-width:100%"></select></div>
         <div class="ctl"><label for="kT">Tokenizer</label><select id="kT"></select></div>
-        <div class="ctl" style="min-width:auto"><label>Stored as</label><div class="seg" id="kF"><button data-v="nfc" aria-pressed="true" type="button">Composed</button><button data-v="nfd" aria-pressed="false" type="button">Decomposed</button><button data-v="notone" aria-pressed="false" type="button">No tone marks</button><button data-v="none" aria-pressed="false" type="button">No marks</button></div></div>
+        <div class="ctl"><label>Stored as</label><div class="seg" id="kF"><button data-v="nfc" aria-pressed="true" type="button">Composed</button><button data-v="nfd" aria-pressed="false" type="button">Decomposed</button><button data-v="notone" aria-pressed="false" type="button">No tone marks</button><button data-v="none" aria-pressed="false" type="button">No marks</button></div></div>
       </div>
       <div class="toks" id="kOut"></div>
-      <div class="callout" id="kNote" style="margin-top:12px"></div>
+      <div class="callout" id="kNote"></div>
     </div>
     <div class="card">
       <h2>Tokens needed for the same sentences <span class="badge measured">measured</span></h2>
       <div class="small">Tokens for 1,012 sentences, divided by the tokens for their English versions. Higher means less text fits in the model, and more cost where tokens are billed.</div>
-      <div class="controls" style="margin-top:12px">
-        <div class="ctl" style="min-width:auto"><label>Language</label><div class="seg" id="cL"><button data-v="ibo" aria-pressed="true" type="button">Igbo</button><button data-v="yor" aria-pressed="false" type="button">Yoruba</button></div></div>
-        <div class="ctl" style="min-width:auto"><label>Compare composed with</label><div class="seg" id="cF"><button data-v="nfd" aria-pressed="true" type="button">Decomposed</button><button data-v="notone" aria-pressed="false" type="button">No tone marks</button><button data-v="none" aria-pressed="false" type="button">No marks</button></div></div>
+      <div class="controls">
+        <div class="ctl"><label>Language</label><div class="seg" id="cL"><button data-v="ibo" aria-pressed="true" type="button">Igbo</button><button data-v="yor" aria-pressed="false" type="button">Yoruba</button></div></div>
+        <div class="ctl"><label>Compare composed with</label><div class="seg" id="cF"><button data-v="nfd" aria-pressed="true" type="button">Decomposed</button><button data-v="notone" aria-pressed="false" type="button">No tone marks</button><button data-v="none" aria-pressed="false" type="button">No marks</button></div></div>
       </div>
       <svg class="chart" id="cChart" role="img" aria-label="Tokens relative to English for each tokenizer"></svg>
       <div class="legend"><span><i style="background:var(--c-c)"></i>composed</span><span><i style="background:var(--c-a)"></i><span id="cLeg"></span></span><span>dashed: same as English</span></div>
-      <div class="callout" id="cNote" style="margin-top:12px"></div>
+      <div class="callout" id="cNote"></div>
     </div>
     <div class="card">
       <h2>Do the marks survive? <span class="badge measured">measured</span></h2>
       <div class="small">Share of tone marks and dots still there after turning the text into tokens and back.</div>
-      <div style="overflow-x:auto;margin-top:8px"><table class="t" id="vTable"></table></div>
-      <div class="callout" id="vNote" style="margin-top:12px"></div>
+      <div style="overflow-x:auto"><table class="t" id="vTable"></table></div>
+      <div class="callout" id="vNote"></div>
     </div>
   </section>
 
@@ -146,17 +146,17 @@
     <div class="card">
       <h2>The tempting fix: remove them <span class="badge simulated">computed live</span></h2>
       <div class="small">Many text-cleaning steps strip every accent. Try it on Igbo. The dot below is part of the letter, like the difference between o and u, so it should not go with the tone marks.</div>
-      <input class="txt" id="fIn" type="text" maxlength="120" style="margin:10px 0" aria-label="Text to clean" autocomplete="off" spellcheck="false">
-      <div class="controls"><div class="ctl" style="min-width:auto"><label>Remove</label><div class="seg" id="fM"><button data-v="keep" aria-pressed="false" type="button">Nothing</button><button data-v="tone" aria-pressed="false" type="button">Tone marks only</button><button data-v="all" aria-pressed="true" type="button">Tone marks and dots</button></div></div><button class="btn" id="fR" type="button">Reset text</button></div>
+      <input class="txt" id="fIn" type="text" maxlength="120" aria-label="Text to clean" autocomplete="off" spellcheck="false">
+      <div class="controls"><div class="ctl"><label>Remove</label><div class="seg" id="fM"><button data-v="keep" aria-pressed="false" type="button">Nothing</button><button data-v="tone" aria-pressed="false" type="button">Tone marks only</button><button data-v="all" aria-pressed="true" type="button">Tone marks and dots</button></div></div><button class="btn" id="fR" type="button">Reset text</button></div>
       <div class="line" id="fOut"></div>
-      <div class="grid kpis" id="fK" style="margin-top:12px"></div>
-      <div class="callout" id="fNote" style="margin-top:12px"></div>
+      <div class="grid kpis" id="fK"></div>
+      <div class="callout" id="fNote"></div>
     </div>
     <div class="card">
       <h2>Distinct words left <span class="badge measured">measured</span></h2>
       <div class="small">Different spellings in the 1,012 benchmark sentences, ignoring capitals.</div>
       <svg class="chart" id="wChart" role="img" aria-label="Distinct words before and after removing marks"></svg>
-      <div class="callout" id="wNote" style="margin-top:10px"></div>
+      <div class="callout" id="wNote"></div>
     </div>
     <div class="card">
       <h2>What to do instead</h2>
@@ -290,7 +290,7 @@ function drawSearch() {
   $('sK').innerHTML = kpi('a', fmt(c.not_nfc), `of ${fmt(c.lines)} sentences are not in composed form`) + kpi('c', fmt(c.split_words), 'words stored in more than one way') + kpi('a', fmt(c.missed_uses), `uses a composed search misses, of ${fmt(c.split_uses)}`) + kpi('b', fmt(D.corpus.eng.not_nfc), 'sentences with this problem in English');
   $('sChart').innerHTML = `<text x="4" y="12">uses in the benchmark</text>` + rows.map((r, i) => {
     const y = 24 + i * rh, a = x(r.found), b = x(r.total - r.found);
-    return `<text x="${m.l - 10}" y="${y + 15}" text-anchor="end" class="lbl-strong" style="font-size:14px">${r.w}</text><rect x="${m.l}" y="${y}" width="${a}" height="20" fill="var(--c-b)"><title>${r.w}: ${r.found} found</title></rect><rect x="${m.l + a}" y="${y}" width="${b}" height="20" fill="var(--c-a)"><title>${r.w}: ${r.total - r.found} missed</title></rect><text x="${m.l + a + b + 8}" y="${y + 14}">${fmt(r.found)} of ${fmt(r.total)} found</text>`;
+    return `<text x="${m.l - 10}" y="${y + 15}" text-anchor="end" class="lbl-strong" style="font-size:var(--t-m)">${r.w}</text><rect x="${m.l}" y="${y}" width="${a}" height="20" fill="var(--c-b)"><title>${r.w}: ${r.found} found</title></rect><rect x="${m.l + a}" y="${y}" width="${b}" height="20" fill="var(--c-a)"><title>${r.w}: ${r.total - r.found} missed</title></rect><text x="${m.l + a + b + 8}" y="${y + 14}">${fmt(r.found)} of ${fmt(r.total)} found</text>`;
   }).join('');
   $('sChart').setAttribute('viewBox', `0 0 ${w} ${h}`);
   const o = c.examples[0];
@@ -343,7 +343,7 @@ function drawCost() {
     b += `<text x="${m.l - 10}" y="${y + 19}" text-anchor="end" class="lbl-strong">${t.name}</text>`;
     [['nfc', 'var(--c-c)'], [cF, 'var(--c-a)']].forEach(([f, col], j) => {
       const v = t[cL][f].tokens / t.english;
-      b += `<rect x="${x(0)}" y="${y + j * 15}" width="${x(v) - x(0)}" height="13" rx="2" fill="${col}"><title>${t.name}, ${LANG[cL]}, ${FORM[f]}: ${fmt(t[cL][f].tokens)} tokens, ${v.toFixed(2)}x English</title></rect><text x="${x(v) + 6}" y="${y + j * 15 + 10.5}" class="lbl-halo" style="font-size:10.5px">${v.toFixed(2)}x</text>`;
+      b += `<rect x="${x(0)}" y="${y + j * 15}" width="${x(v) - x(0)}" height="13" rx="2" fill="${col}"><title>${t.name}, ${LANG[cL]}, ${FORM[f]}: ${fmt(t[cL][f].tokens)} tokens, ${v.toFixed(2)}x English</title></rect><text x="${x(v) + 6}" y="${y + j * 15 + 10.5}" class="lbl-halo" style="font-size:var(--t-xs)">${v.toFixed(2)}x</text>`;
     });
   });
   b += `<line x1="${x(1)}" x2="${x(1)}" y1="${m.t}" y2="${h - 22}" stroke="var(--ink)" stroke-dasharray="4 4"/>`;

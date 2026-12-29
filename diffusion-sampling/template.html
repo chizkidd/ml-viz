@@ -18,17 +18,15 @@
 <!--share:end-->
 <!--__THEME__-->
 <style>
-  .row-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 8px; }
-  canvas.cloud { width: 100%; aspect-ratio: 1; display: block; background: var(--surface-2); border-radius: 10px; }
-  .scrub { display: flex; align-items: center; gap: 10px; margin-top: 4px; }
+  canvas.cloud { width: 100%; aspect-ratio: 1; display: block; background: var(--surface-2); border-radius: var(--r-m); }
+  .scrub { display: flex; align-items: center; gap: var(--s-3); margin-top: var(--s-1); }
   .scrub input { flex: 1; }
-  .tt { font: 12px var(--mono); color: var(--muted); min-width: 8ch; text-align: right; }
-  .formula { font: .85rem var(--mono); background: var(--surface-2); padding: 8px 10px; border-radius: 8px; overflow-x: auto; white-space: nowrap; }
-  .strip { width: 100%; max-width: 548px; aspect-ratio: 274 / 104; background: url(sde_progress.png) 0 100% / 100% 800% no-repeat; image-rendering: pixelated; border-radius: 6px; }
-  .samples { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0 10px; align-items: stretch; max-width: 760px; }
-  .samples .names { display: grid; grid-template-rows: repeat(5, 1fr); font-size: .82rem; color: var(--muted); }
+  .tt { font: var(--t-xs) var(--mono); color: var(--muted); min-width: 8ch; text-align: right; }
+  .strip { width: 100%; max-width: 548px; aspect-ratio: 274 / 104; background: url(sde_progress.png) 0 100% / 100% 800% no-repeat; image-rendering: pixelated; border-radius: var(--r-m); }
+  .samples { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0 var(--s-3); align-items: stretch; max-width: 760px; }
+  .samples .names { display: grid; grid-template-rows: repeat(5, 1fr); font-size: var(--t-s); color: var(--muted); }
   .samples .names span { align-self: center; }
-  .samples img { width: 100%; height: auto; display: block; border-radius: 8px; image-rendering: pixelated; }
+  .samples img { width: 100%; height: auto; display: block; border-radius: var(--r-m); image-rendering: pixelated; }
 </style>
 <!--__UI__-->
 </head>
@@ -57,11 +55,11 @@
       <div class="row-head"><div><h2>Same noise, two ways back <span class="badge simulated">computed live</span></h2>
         <div class="small">Both panels start from the same 600 noise points and use the same noise predictor. For these 2D shapes the perfect predictor has a formula, so any error you see comes from the sampler, not from training.</div></div></div>
       <div class="controls">
-        <div class="ctl" style="min-width:auto"><label>Data</label><div class="seg" id="cData"><button data-v="spiral" aria-pressed="true" type="button">Spiral</button><button data-v="ring" aria-pressed="false" type="button">8 clusters</button><button data-v="moons" aria-pressed="false" type="button">Two moons</button></div></div>
-        <div class="ctl" style="min-width:auto"><label>DDIM steps</label><div class="seg" id="cSteps"><button data-v="5" aria-pressed="false" type="button">5</button><button data-v="10" aria-pressed="true" type="button">10</button><button data-v="20" aria-pressed="false" type="button">20</button><button data-v="50" aria-pressed="false" type="button">50</button><button data-v="100" aria-pressed="false" type="button">100</button></div></div>
-        <div class="ctl" style="min-width:auto"><label>Step spacing</label><div class="seg" id="cDiscr"><button data-v="uniform" aria-pressed="true" type="button">Uniform</button><button data-v="quad" aria-pressed="false" type="button">Quadratic</button></div></div>
+        <div class="ctl"><label>Data</label><div class="seg" id="cData"><button data-v="spiral" aria-pressed="true" type="button">Spiral</button><button data-v="ring" aria-pressed="false" type="button">8 clusters</button><button data-v="moons" aria-pressed="false" type="button">Two moons</button></div></div>
+        <div class="ctl"><label>DDIM steps</label><div class="seg" id="cSteps"><button data-v="5" aria-pressed="false" type="button">5</button><button data-v="10" aria-pressed="true" type="button">10</button><button data-v="20" aria-pressed="false" type="button">20</button><button data-v="50" aria-pressed="false" type="button">50</button><button data-v="100" aria-pressed="false" type="button">100</button></div></div>
+        <div class="ctl"><label>Step spacing</label><div class="seg" id="cDiscr"><button data-v="uniform" aria-pressed="true" type="button">Uniform</button><button data-v="quad" aria-pressed="false" type="button">Quadratic</button></div></div>
         <div class="ctl"><label for="cEta">Randomness &eta; <span class="val" id="vEta"></span></label><input type="range" id="cEta" min="0" max="1" step="0.1" value="0"></div>
-        <div class="ctl" style="min-width:auto"><label>&nbsp;</label><div style="display:flex;gap:8px"><button class="btn primary" id="play" type="button">Pause</button><button class="btn" id="reseed" type="button">New noise</button></div></div>
+        <div class="ctl"><label>&nbsp;</label><div style="display:flex;gap:var(--s-2)"><button class="btn primary" id="play" type="button">Pause</button><button class="btn" id="reseed" type="button">New noise</button></div></div>
       </div>
       <div class="grid two">
         <div><h3 style="color:var(--c-a)">DDPM, 1,000 steps</h3><canvas class="cloud" id="cvA" role="img" aria-label="DDPM particles moving from noise to data"></canvas></div>
@@ -69,15 +67,15 @@
       </div>
       <div class="scrub"><span class="small">noise</span><input type="range" data-nolink id="scrub" min="0" max="1000" value="0" aria-label="Position from noise to data"><span class="small">data</span><span class="tt" id="tt"></span></div>
       <div class="legend"><span><i style="background:var(--muted);opacity:.45"></i>true data</span><span><i style="background:var(--c-a)"></i>DDPM particles</span><span><i style="background:var(--c-b)"></i>DDIM particles</span><span>lines: paths of 5 particles</span></div>
-      <div class="grid kpis" id="kpis" style="margin-top:12px"></div>
-      <div class="callout" id="note1" style="margin-top:12px"></div>
+      <div class="grid kpis" id="kpis"></div>
+      <div class="callout" id="note1"></div>
     </div>
     <div class="card">
       <h2>How many steps are enough? <span class="badge simulated">computed live</span></h2>
-      <div class="small" style="margin-bottom:6px">Distance between generated points and true data (sliced Wasserstein, lower is better), averaged over three noise draws. The dashed line is the distance between two sets of true data, so nothing can reliably beat it.</div>
+      <div class="small">Distance between generated points and true data (sliced Wasserstein, lower is better), averaged over three noise draws. The dashed line is the distance between two sets of true data, so nothing can reliably beat it.</div>
       <svg class="chart" id="errChart" role="img" aria-label="Sampling error against number of steps"></svg>
       <div class="legend"><span><i style="background:var(--c-b)"></i>DDIM, uniform</span><span><i style="background:var(--c-c)"></i>DDIM, quadratic</span><span><i style="background:var(--c-d)"></i>DDIM, uniform, &eta; = 1 (dashed)</span><span><i style="background:var(--c-a)"></i>DDPM, 1,000 steps</span></div>
-      <div class="callout" id="errNote" style="margin-top:10px"></div>
+      <div class="callout" id="errNote"></div>
     </div>
   </section>
 
@@ -85,19 +83,19 @@
     <div class="card">
       <h2>What the noise does to the data <span class="badge simulated">computed live</span></h2>
       <div class="small">Training mixes data with noise at a random time t. Early on the shape is almost untouched. By the end nothing of it is left.</div>
-      <div class="controls" style="margin-top:12px"><div class="ctl" style="min-width:min(420px,100%)"><label for="cT">Time t <span class="val" id="vT"></span></label><input type="range" id="cT" min="0" max="999" value="200"></div></div>
+      <div class="controls"><div class="ctl" style="min-width:min(420px,100%)"><label for="cT">Time t <span class="val" id="vT"></span></label><input type="range" id="cT" min="0" max="999" value="200"></div></div>
       <div class="grid two">
         <div><canvas class="cloud" id="cvN" role="img" aria-label="Data after noise is added"></canvas></div>
         <div><div class="formula">x_t = &radic;&#257;_t &middot; x_0 + &radic;(1 &minus; &#257;_t) &middot; noise</div>
-          <div class="grid kpis" id="kT" style="margin:10px 0"></div>
+          <div class="grid kpis" id="kT" style="margin:var(--s-3) 0"></div>
           <svg class="chart" id="schChart" role="img" aria-label="Signal and noise share against time"></svg></div>
       </div>
     </div>
     <div class="card">
       <h2>Why the training loss looks finished long before the samples are <span class="badge measured">measured</span></h2>
-      <div class="small" style="margin-bottom:6px">Noise-prediction error of the CIFAR-10 model by time range, on 2,000 test images, for the averaged weights after 5, 20 and 200 epochs. Log scale.</div>
+      <div class="small">Noise-prediction error of the CIFAR-10 model by time range, on 2,000 test images, for the averaged weights after 5, 20 and 200 epochs. Log scale.</div>
       <svg class="chart" id="lossT" role="img" aria-label="Measured loss by time range at three epochs"></svg>
-      <div class="callout" id="lossNote" style="margin-top:10px"></div>
+      <div class="callout" id="lossNote"></div>
     </div>
   </section>
 
@@ -105,17 +103,17 @@
     <div class="card">
       <h2>Classifier-free guidance <span class="badge simulated">computed live</span></h2>
       <div class="small">Three overlapping classes. Guidance takes the prediction for your class and pushes it further away from the prediction for all classes together.</div>
-      <div class="formula" style="margin-top:10px">guided = (1 + w) &middot; eps(x, class) &minus; w &middot; eps(x)</div>
-      <div class="controls" style="margin-top:12px">
-        <div class="ctl" style="min-width:auto"><label>Class</label><div class="seg" id="cCls"><button data-v="0" aria-pressed="true" type="button">A</button><button data-v="1" aria-pressed="false" type="button">B</button><button data-v="2" aria-pressed="false" type="button">C</button></div></div>
+      <div class="formula">guided = (1 + w) &middot; eps(x, class) &minus; w &middot; eps(x)</div>
+      <div class="controls">
+        <div class="ctl"><label>Class</label><div class="seg" id="cCls"><button data-v="0" aria-pressed="true" type="button">A</button><button data-v="1" aria-pressed="false" type="button">B</button><button data-v="2" aria-pressed="false" type="button">C</button></div></div>
         <div class="ctl" style="min-width:min(320px,100%)"><label for="cW">Guidance w <span class="val" id="vW"></span></label><input type="range" id="cW" min="0" max="8" step="0.25" value="0"></div>
       </div>
       <div class="grid two">
         <div><canvas class="cloud" id="cvG" role="img" aria-label="Guided samples over the three classes"></canvas>
           <div class="legend"><span><i style="background:var(--c-a)"></i>A</span><span><i style="background:var(--c-b)"></i>B</span><span><i style="background:var(--c-d)"></i>C (true data, faint)</span><span><i style="background:var(--c-c)"></i>guided samples</span></div></div>
-        <div><div class="grid kpis" id="kG"></div><svg class="chart" id="gChart" style="margin-top:12px" role="img" aria-label="Spread and distance from the class centre against guidance"></svg></div>
+        <div><div class="grid kpis" id="kG"></div><svg class="mt chart" id="gChart" role="img" aria-label="Spread and distance from the class centre against guidance"></svg></div>
       </div>
-      <div class="callout" id="gNote" style="margin-top:12px"></div>
+      <div class="callout" id="gNote"></div>
     </div>
   </section>
 
@@ -123,21 +121,21 @@
     <div class="card">
       <h2>One trained model, five ways to sample it <span class="badge measured">measured</span></h2>
       <div class="small">CIFAR-10, 35.7M-parameter UNet, 200 epochs on one L4 GPU. FID compares 10,000 generated images with the training set; lower is better.</div>
-      <div class="grid two" style="margin-top:10px">
+      <div class="grid two">
         <div><svg class="chart" id="fidChart" role="img" aria-label="Measured FID by sampler"></svg></div>
         <div style="overflow-x:auto"><table class="t" id="fidTable"></table></div>
       </div>
-      <div class="callout" id="fidNote" style="margin-top:10px"></div>
-      <div class="small" style="margin-top:8px">One training run and one sampling run, so small gaps may be noise. The DDPM paper reports 3.17, on 50,000 samples after about ten times as much training, so the two are not directly comparable.</div>
+      <div class="callout" id="fidNote"></div>
+      <div class="small">One training run and one sampling run, so small gaps may be noise. The DDPM paper reports 3.17, on 50,000 samples after about ten times as much training, so the two are not directly comparable.</div>
     </div>
     <div class="card">
       <h2>The same starting noise through each sampler <span class="badge measured">measured</span></h2>
-      <div class="small" style="margin-bottom:10px">Each column starts from the same noise. The DDIM rows agree on what the picture is and only sharpen it. DDPM adds fresh noise at every step, so it ends up somewhere else.</div>
+      <div class="small">Each column starts from the same noise. The DDIM rows agree on what the picture is and only sharpen it. DDPM adds fresh noise at every step, so it ends up somewhere else.</div>
       <div class="samples"><div class="names"><span>DDIM 10</span><span>DDIM 20</span><span>DDIM 50</span><span>DDIM 100</span><span>DDPM 1,000</span></div><img src="compare_samplers.png" width="822" height="516" loading="lazy" alt="Eight generated CIFAR-10 images per row. The four DDIM rows show the same subjects with more detail as steps increase. The DDPM row shows different subjects."></div>
     </div>
     <div class="card">
       <h2>Training loss <span class="badge measured">measured</span></h2>
-      <div class="small" style="margin-bottom:6px">Mean noise-prediction error per epoch, from epoch 2.</div>
+      <div class="small">Mean noise-prediction error per epoch, from epoch 2.</div>
       <svg class="chart" id="trainChart" role="img" aria-label="Measured training loss by epoch"></svg>
     </div>
   </section>
@@ -146,49 +144,49 @@
     <div class="card">
       <h2>One noise process, two ways back <span class="badge simulated">computed live</span></h2>
       <div class="small">Make the steps infinitely small and adding noise becomes a stochastic differential equation (SDE). It can be run backwards in two ways. One adds fresh randomness all the way, like DDPM. The other is an ordinary equation (ODE) with none, like DDIM. Both use the same predictor, which is again exact for these shapes.</div>
-      <div class="controls" style="margin-top:12px">
-        <div class="ctl" style="min-width:auto"><label>Kind of noise</label><div class="seg" id="sKind"><button data-v="vp" aria-pressed="true" type="button">VP</button><button data-v="subvp" aria-pressed="false" type="button">sub-VP</button><button data-v="ve" aria-pressed="false" type="button">VE</button></div></div>
-        <div class="ctl" style="min-width:auto"><label>Data</label><div class="seg" id="sData"><button data-v="spiral" aria-pressed="true" type="button">Spiral</button><button data-v="ring" aria-pressed="false" type="button">8 clusters</button><button data-v="moons" aria-pressed="false" type="button">Two moons</button></div></div>
-        <div class="ctl" style="min-width:auto"><label>Random steps</label><div class="seg" id="sSteps"><button data-v="10" aria-pressed="false" type="button">10</button><button data-v="20" aria-pressed="false" type="button">20</button><button data-v="50" aria-pressed="false" type="button">50</button><button data-v="200" aria-pressed="true" type="button">200</button><button data-v="1000" aria-pressed="false" type="button">1,000</button></div></div>
-        <div class="ctl" style="min-width:auto"><label>&nbsp;</label><div style="display:flex;gap:8px"><button class="btn primary" id="sPlay" type="button">Play</button><button class="btn" id="sSeed" type="button">New noise</button></div></div>
+      <div class="controls">
+        <div class="ctl"><label>Kind of noise</label><div class="seg" id="sKind"><button data-v="vp" aria-pressed="true" type="button">VP</button><button data-v="subvp" aria-pressed="false" type="button">sub-VP</button><button data-v="ve" aria-pressed="false" type="button">VE</button></div></div>
+        <div class="ctl"><label>Data</label><div class="seg" id="sData"><button data-v="spiral" aria-pressed="true" type="button">Spiral</button><button data-v="ring" aria-pressed="false" type="button">8 clusters</button><button data-v="moons" aria-pressed="false" type="button">Two moons</button></div></div>
+        <div class="ctl"><label>Random steps</label><div class="seg" id="sSteps"><button data-v="10" aria-pressed="false" type="button">10</button><button data-v="20" aria-pressed="false" type="button">20</button><button data-v="50" aria-pressed="false" type="button">50</button><button data-v="200" aria-pressed="true" type="button">200</button><button data-v="1000" aria-pressed="false" type="button">1,000</button></div></div>
+        <div class="ctl"><label>&nbsp;</label><div style="display:flex;gap:var(--s-2)"><button class="btn primary" id="sPlay" type="button">Play</button><button class="btn" id="sSeed" type="button">New noise</button></div></div>
       </div>
-      <p class="small" id="sWhat" style="margin:0 0 10px"></p>
+      <p class="small" id="sWhat"></p>
       <div class="grid two">
         <div><h3 style="color:var(--c-a)" id="sA"></h3><canvas class="cloud" id="cvS" role="img" aria-label="Particles moving from noise to data with fresh randomness at each step"></canvas></div>
         <div><h3 style="color:var(--c-b)" id="sB"></h3><canvas class="cloud" id="cvO" role="img" aria-label="Particles moving from noise to data with no added randomness"></canvas></div>
       </div>
       <div class="scrub"><span class="small">noise</span><input type="range" data-nolink id="sPos" min="0" max="1000" value="1000" aria-label="Position from noise to data"><span class="small">data</span><span class="tt" id="sT"></span></div>
       <div class="legend"><span><i style="background:var(--muted);opacity:.45"></i>true data</span><span><i style="background:var(--c-a)"></i>random (SDE)</span><span><i style="background:var(--c-b)"></i>no randomness (ODE)</span><span>lines: paths of 5 particles</span></div>
-      <div class="grid kpis" id="sK" style="margin-top:12px"></div>
-      <div class="callout" id="sNote" style="margin-top:12px"></div>
+      <div class="grid kpis" id="sK"></div>
+      <div class="callout" id="sNote"></div>
     </div>
-    <div class="grid two" style="margin:14px 0">
+    <div class="grid two" style="margin:var(--s-4) 0">
       <div class="card">
         <h2>How much noise, when <span class="badge published">formula</span></h2>
-        <div class="small" style="margin-bottom:6px">Size of the added noise over time. Log scale. The data is about 1 unit wide.</div>
+        <div class="small">Size of the added noise over time. Log scale. The data is about 1 unit wide.</div>
         <svg class="chart" id="stdChart" role="img" aria-label="Noise size against time for the three kinds of noise"></svg>
       </div>
       <div class="card">
         <h2>Error against effort <span class="badge simulated">computed live</span></h2>
-        <div class="small" style="margin-bottom:6px" id="effLab"></div>
+        <div class="small" id="effLab"></div>
         <svg class="chart" id="effChart" role="img" aria-label="Distance to true data against predictor calls for both samplers"></svg>
         <div class="legend"><span><i style="background:var(--c-a)"></i>random</span><span><i style="background:var(--c-b)"></i>ODE</span><span>dashed: true data against itself</span></div>
       </div>
     </div>
-    <div class="callout" id="effNote" style="margin:0 0 14px"></div>
+    <div class="callout" id="effNote" style="margin:0 0 var(--s-4)"></div>
     <div class="card">
       <h2>The sub-VP model on CIFAR-10 <span class="badge measured">measured</span></h2>
       <div class="small">62.9M-parameter network, 200 epochs, one training run. Of the three kinds of noise, only sub-VP has been trained, and it was scored with the random sampler only.</div>
-      <div class="grid kpis" id="rK" style="margin:12px 0"></div>
+      <div class="grid kpis" id="rK"></div>
       <div class="grid two">
         <div>
           <div class="ctl" style="max-width:548px"><label for="gE">Samples after epoch <span class="val" id="vE"></span></label><input type="range" id="gE" min="25" max="200" step="25" value="200"></div>
-          <div class="strip" id="strip" role="img" style="margin-top:8px"></div>
-          <div class="small" style="margin-top:6px">The first 24 of the 64 pictures the repo saved at each point, not picked by hand. Each epoch starts from new noise, so a cell does not show the same picture improving.</div>
+          <div class="mt strip" id="strip" role="img"></div>
+          <div class="small" style="margin-top:var(--s-2)">The first 24 of the 64 pictures the repo saved at each point, not picked by hand. Each epoch starts from new noise, so a cell does not show the same picture improving.</div>
         </div>
         <div><h3>Training loss, from epoch 5</h3><svg class="chart" id="sdeLoss" role="img" aria-label="Measured training loss by epoch for the sub-VP model"></svg></div>
       </div>
-      <div class="callout" id="rNote" style="margin-top:12px"></div>
+      <div class="callout" id="rNote"></div>
     </div>
   </section>
 

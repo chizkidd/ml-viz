@@ -18,14 +18,13 @@
 <!--share:end-->
 <!--__THEME__-->
 <style>
-  .row-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 8px; }
-  canvas.px { width: 100%; aspect-ratio: 1; image-rendering: pixelated; display: block; border-radius: 8px; background: var(--surface-2); }
-  .thumbs { display: flex; flex-wrap: wrap; gap: 8px; }
-  .thumbs button { padding: 3px; border: 2px solid transparent; border-radius: 10px; background: none; cursor: pointer; width: 60px; }
+  canvas.px { width: 100%; aspect-ratio: 1; image-rendering: pixelated; display: block; border-radius: var(--r-m); background: var(--surface-2); }
+  .thumbs { display: flex; flex-wrap: wrap; gap: var(--s-2); }
+  .thumbs button { padding: var(--s-1); border: 2px solid transparent; border-radius: var(--r-m); background: none; cursor: pointer; width: 60px; }
   .thumbs button[aria-pressed="true"] { border-color: var(--accent); }
-  .views { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; margin-top: 12px; }
-  .views h3 { margin: 6px 0 2px; font-size: .92rem; }
-  .views .none { aspect-ratio: 1; display: grid; place-items: center; text-align: center; border: 1px dashed var(--line); border-radius: 8px; padding: 10px; }
+  .views { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: var(--s-3); margin-top: var(--s-3); }
+  .views h3 { margin: var(--s-2) 0 2px; font-size: var(--t-m); }
+  .views .none { aspect-ratio: 1; display: grid; place-items: center; text-align: center; border: 1px dashed var(--line); border-radius: var(--r-m); padding: var(--s-3); }
   .own[hidden], .ratio[hidden], .views [hidden] { display: none; }
   @media (max-width: 760px) { .views { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 </style>
@@ -54,8 +53,8 @@
       <div class="row-head"><div><h2>Fill in the gaps <span class="badge measured">real model output</span></h2>
         <div class="small">Each image is cut into 64 patches of 4 by 4 pixels. The encoder only ever sees the patches left showing.</div></div></div>
       <div class="thumbs" id="thumbs"></div>
-      <div class="controls" style="margin-top:12px">
-        <div class="ctl" style="min-width:auto"><label>Hidden patches</label><div class="seg" id="cMode"><button data-v="ratio" aria-pressed="true" type="button">10% to 90%</button><button data-v="model" aria-pressed="false" type="button">75%, as trained</button><button data-v="own" aria-pressed="false" type="button">Your own mask</button></div></div>
+      <div class="controls">
+        <div class="ctl"><label>Hidden patches</label><div class="seg" id="cMode"><button data-v="ratio" aria-pressed="true" type="button">10% to 90%</button><button data-v="model" aria-pressed="false" type="button">75%, as trained</button><button data-v="own" aria-pressed="false" type="button">Your own mask</button></div></div>
         <div class="ctl ratio"><label for="mR">Share hidden <span class="val" id="wM"></span></label><input type="range" id="mR" min="10" max="90" step="10" value="70"></div>
         <div class="ctl own" hidden><label for="cR">Share hidden <span class="val" id="vR"></span></label><input type="range" id="cR" min="0.1" max="0.95" step="0.05" value="0.75"></div>
         <div class="own" hidden><button class="btn" id="shuffle" type="button">Hide different patches</button></div>
@@ -67,8 +66,8 @@
         <div><canvas class="px" width="32" height="32" id="vN" role="img" aria-label="Average of nearby visible pixels"></canvas><h3 style="color:var(--c-a)">Average of nearby pixels</h3><div class="small" id="tN"></div></div>
         <div><canvas class="px" width="32" height="32" id="vF" role="img" aria-label="Each hidden patch at its own true brightness"></canvas><h3>Only what is borrowed</h3><div class="small">from the answer</div></div>
       </div>
-      <p class="small" id="cap1" style="margin:12px 0 0">The reconstructions reuse each hidden patch's true mean and variance, so overall brightness and contrast are given, not predicted. The model was trained at 75% masking only, whatever share is hidden here. Pictures are 32 by 32 pixels, enlarged without smoothing.</p>
-      <div class="callout" id="note1" style="margin-top:14px"></div>
+      <p class="small" id="cap1">The reconstructions reuse each hidden patch's true mean and variance, so overall brightness and contrast are given, not predicted. The model was trained at 75% masking only, whatever share is hidden here. Pictures are 32 by 32 pixels, enlarged without smoothing.</p>
+      <div class="callout" id="note1"></div>
     </div>
   </section>
 
@@ -76,21 +75,21 @@
     <div class="card">
       <h2>How much hidden detail comes back? <span class="badge measured">measured on 8 images</span></h2>
       <div class="small">Correlation between the filled and true pixels inside each hidden patch: 1 is perfect, 0 is no better than a flat patch. Overall brightness and contrast cannot change this score, so the borrowed numbers do not help.</div>
-      <svg class="chart" id="corrChart" style="margin-top:10px" role="img" aria-label="Correlation with hidden detail for each image"></svg>
+      <svg class="chart" id="corrChart" role="img" aria-label="Correlation with hidden detail for each image"></svg>
       <div class="legend"><span><i style="background:var(--c-b)"></i>model</span><span><i style="background:var(--c-a)"></i>average of nearby pixels, no learning</span></div>
-      <div class="callout" id="corrNote" style="margin-top:10px"></div>
+      <div class="callout" id="corrNote"></div>
     </div>
     <div class="card">
       <h2>What if more or less is hidden? <span class="badge measured">measured on 8 images</span></h2>
       <div class="small">The same score, averaged over the 8 images, for one model trained at 75% masking. A patch hidden at one share stays hidden at every higher one.</div>
-      <svg class="chart" id="ratioChart" style="margin-top:10px" role="img" aria-label="Detail match against share of patches hidden, model and nearby pixels"></svg>
-      <div class="callout" id="ratioNote" style="margin-top:10px"></div>
+      <svg class="chart" id="ratioChart" role="img" aria-label="Detail match against share of patches hidden, model and nearby pixels"></svg>
+      <div class="callout" id="ratioNote"></div>
     </div>
     <div class="card">
       <h2>Loss while pretraining <span class="badge measured">measured</span></h2>
       <div class="small">Squared error on hidden patches, after scaling each patch by its own true brightness and contrast. The dashed line is a model that always answers with a flat patch.</div>
       <svg class="chart" id="lossChart" role="img" aria-label="Pretraining loss by epoch"></svg>
-      <div class="callout" id="lossNote" style="margin-top:10px"></div>
+      <div class="callout" id="lossNote"></div>
     </div>
   </section>
 
@@ -98,13 +97,13 @@
     <div class="card">
       <h2>The encoder skips what it cannot see <span class="badge published">formula</span></h2>
       <div class="small">Work for one image, in billions of multiply-adds, from the layer shapes: a 12-block, 768-wide encoder on the visible patches and an 8-block, 512-wide decoder on all of them.</div>
-      <div class="controls" style="margin-top:12px">
+      <div class="controls">
         <div class="ctl" style="min-width:min(300px,100%)"><label for="kR">Share hidden <span class="val" id="wR"></span></label><input type="range" id="kR" min="0" max="0.95" step="0.05" value="0.75"></div>
-        <div class="ctl" style="min-width:auto"><label>Image</label><div class="seg" id="kP"><button data-v="64" aria-pressed="true" type="button">CIFAR, 64 patches</button><button data-v="196" aria-pressed="false" type="button">ImageNet, 196 patches</button></div></div>
+        <div class="ctl"><label>Image</label><div class="seg" id="kP"><button data-v="64" aria-pressed="true" type="button">CIFAR, 64 patches</button><button data-v="196" aria-pressed="false" type="button">ImageNet, 196 patches</button></div></div>
       </div>
       <div class="grid kpis" id="kK"></div>
-      <svg class="chart" id="costChart" style="margin-top:12px" role="img" aria-label="Encoder and decoder work against share hidden"></svg>
-      <div class="callout" id="costNote" style="margin-top:10px"></div>
+      <svg class="chart" id="costChart" role="img" aria-label="Encoder and decoder work against share hidden"></svg>
+      <div class="callout" id="costNote"></div>
     </div>
   </section>
 
@@ -112,11 +111,11 @@
     <div class="card">
       <h2>Accuracy against GPU time <span class="badge measured">measured</span></h2>
       <div class="small">CIFAR-10 test accuracy, same ViT-B, one L4 GPU, one seed each. The pretrained runs start late because pretraining is charged to them.</div>
-      <div class="controls" style="margin-top:12px"><div class="ctl" style="min-width:auto"><label>Charge for pretraining</label><div class="seg" id="aP"><button data-v="1" aria-pressed="true" type="button">Yes</button><button data-v="0" aria-pressed="false" type="button">No, reuse it for free</button></div></div></div>
+      <div class="controls"><div class="ctl"><label>Charge for pretraining</label><div class="seg" id="aP"><button data-v="1" aria-pressed="true" type="button">Yes</button><button data-v="0" aria-pressed="false" type="button">No, reuse it for free</button></div></div></div>
       <svg class="chart" id="accChart" role="img" aria-label="Test accuracy against GPU hours for three recipes"></svg>
       <div class="legend"><span><i style="background:var(--c-b)"></i>pretrain, then fine-tune</span><span><i style="background:var(--c-a)"></i>train from scratch</span><span><i style="background:var(--c-c)"></i>pretrain, then a linear layer on frozen features</span></div>
-      <div style="overflow-x:auto;margin-top:10px"><table class="t" id="accTable"></table></div>
-      <div class="callout" id="accNote" style="margin-top:10px"></div>
+      <div style="overflow-x:auto"><table class="t" id="accTable"></table></div>
+      <div class="callout" id="accNote"></div>
     </div>
     <div class="card">
       <h2>Is the gap real?</h2>

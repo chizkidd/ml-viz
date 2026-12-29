@@ -18,11 +18,11 @@
 <!--share:end-->
 <!--__THEME__-->
 <style>
-  .story { white-space: pre-line; overflow-wrap: anywhere; background: var(--surface-2); border-radius: 10px; padding: 14px; line-height: 1.6; }
-  .wbar { display: grid; grid-template-columns: 80px minmax(0, 1fr) 84px; gap: 10px; align-items: center; margin: 5px 0; font-size: .9rem; }
-  .wbar i { display: block; height: 18px; border-radius: 4px; background: var(--c-b); }
-  .wbar .n { font-family: var(--mono); font-size: .82rem; text-align: right; }
-  #gText mark { background: var(--surface); color: inherit; outline: 1px solid var(--c-b); border-radius: 4px; padding: 0 3px; }
+  .story { white-space: pre-line; overflow-wrap: anywhere; background: var(--surface-2); border-radius: var(--r-m); padding: var(--s-4); line-height: 1.6; }
+  .wbar { display: grid; grid-template-columns: 80px minmax(0, 1fr) 84px; gap: var(--s-3); align-items: center; margin: var(--s-1) 0; font-size: var(--t-m); }
+  .wbar i { display: block; height: 18px; border-radius: var(--r-s); background: var(--c-b); }
+  .wbar .n { font-family: var(--mono); font-size: var(--t-s); text-align: right; }
+  #gText mark { background: var(--surface); color: inherit; outline: 1px solid var(--c-b); border-radius: var(--r-s); padding: 0 var(--s-1); }
 </style>
 <!--__UI__-->
 </head>
@@ -47,20 +47,20 @@
     <div class="card">
       <h2>Loss and stories as training goes on <span class="badge measured">measured</span></h2>
       <div class="small">GPT-2 reads tokens, which are words or pieces of words. Loss says how surprised it is by the next one, and lower is better. Validation text is kept out of training. It was checked every 500 steps.</div>
-      <div class="controls" style="margin-top:12px">
+      <div class="controls">
         <div class="ctl" style="min-width:min(420px,100%)"><label for="lStep">Training step <span class="val" id="vStep"></span></label><input type="range" id="lStep" min="500" max="20000" step="500" value="1000"></div>
-        <div class="ctl" style="min-width:auto"><label>Jump to a saved story</label><div style="display:flex;gap:8px;flex-wrap:wrap" id="lJump"></div></div>
+        <div class="ctl"><label>Jump to a saved story</label><div style="display:flex;gap:var(--s-2);flex-wrap:wrap" id="lJump"></div></div>
       </div>
       <svg class="chart" id="lChart" role="img" aria-label="Training and validation loss by step"></svg>
       <div class="legend"><span><i style="background:var(--c-c)"></i>training loss</span><span><i style="background:var(--c-b)"></i>validation loss</span></div>
-      <div class="grid kpis" id="lKpi" style="margin-top:12px"></div>
-      <div class="callout" id="lNote" style="margin-top:12px"></div>
+      <div class="grid kpis" id="lKpi"></div>
+      <div class="callout" id="lNote"></div>
     </div>
     <div class="card">
       <h2 id="sHead"></h2>
       <div class="small">Unedited output. Each is the first story in the sample saved at that step, from the prompt "Once upon a time" at temperature 0.8. Only three samples were published.</div>
-      <div class="story" id="sText" style="margin-top:10px"></div>
-      <div class="callout" id="sNote" style="margin-top:10px"></div>
+      <div class="story" id="sText"></div>
+      <div class="callout" id="sNote"></div>
     </div>
     <div class="card">
       <h2>How big a step to take <span class="badge published">formula</span></h2>
@@ -73,17 +73,17 @@
     <div class="card">
       <h2>One word at a time <span class="badge simulated">computed live</span></h2>
       <div class="small"><b>This is not GPT-2.</b> It is a tiny stand-in that counted which word follows which in the three story samples from tab 1. The last part is the same as in GPT-2: scores become chances, and one word is drawn.</div>
-      <div class="controls" style="margin-top:12px">
+      <div class="controls">
         <div class="ctl"><label for="gT">Temperature <span class="val" id="vT"></span></label><input type="range" id="gT" min="0.1" max="2" step="0.1" value="1"></div>
-        <div class="ctl" style="min-width:auto"><label>Choose from</label><div class="seg" id="gK"><button data-v="0" aria-pressed="true" type="button">Every word</button><button data-v="3" aria-pressed="false" type="button">Top 3</button><button data-v="1" aria-pressed="false" type="button">Top 1</button></div></div>
-        <div class="ctl" style="min-width:auto"><label>Words it looks back</label><div class="seg" id="gN"><button data-v="1" aria-pressed="true" type="button">1</button><button data-v="2" aria-pressed="false" type="button">2</button><button data-v="3" aria-pressed="false" type="button">3</button></div></div>
-        <div class="ctl" style="min-width:auto"><label>&nbsp;</label><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn primary" id="gNext" type="button">Next word</button><button class="btn" id="gMore" type="button">20 more</button><button class="btn" id="gSeed" type="button">New story</button></div></div>
+        <div class="ctl"><label>Choose from</label><div class="seg" id="gK"><button data-v="0" aria-pressed="true" type="button">Every word</button><button data-v="3" aria-pressed="false" type="button">Top 3</button><button data-v="1" aria-pressed="false" type="button">Top 1</button></div></div>
+        <div class="ctl"><label>Words it looks back</label><div class="seg" id="gN"><button data-v="1" aria-pressed="true" type="button">1</button><button data-v="2" aria-pressed="false" type="button">2</button><button data-v="3" aria-pressed="false" type="button">3</button></div></div>
+        <div class="ctl"><label>&nbsp;</label><div style="display:flex;gap:var(--s-2);flex-wrap:wrap"><button class="btn primary" id="gNext" type="button">Next word</button><button class="btn" id="gMore" type="button">20 more</button><button class="btn" id="gSeed" type="button">New story</button></div></div>
       </div>
       <div class="story" id="gText" aria-live="polite"></div>
-      <h3 id="gHead" style="margin-top:14px"></h3>
+      <h3 id="gHead"></h3>
       <div id="gBars"></div>
-      <div class="grid kpis" id="gKpi" style="margin-top:12px"></div>
-      <div class="callout" id="gNote" style="margin-top:12px"></div>
+      <div class="grid kpis" id="gKpi"></div>
+      <div class="callout" id="gNote"></div>
     </div>
   </section>
 
@@ -91,14 +91,14 @@
     <div class="card">
       <h2>Where the parameters are <span class="badge published">from the shapes</span></h2>
       <div class="small">GPT-2 came in four sizes with the same design. Pick one, or set your own.</div>
-      <div class="controls" style="margin-top:12px">
-        <div class="ctl" style="min-width:auto"><label>Size</label><div class="seg" id="cSize"></div></div>
+      <div class="controls">
+        <div class="ctl"><label>Size</label><div class="seg" id="cSize"></div></div>
         <div class="ctl"><label for="cL">Blocks <span class="val" id="vL"></span></label><input type="range" id="cL" min="1" max="48" value="12"></div>
         <div class="ctl"><label for="cD">Width <span class="val" id="vD"></span></label><input type="range" id="cD" min="64" max="1600" step="64" value="768"></div>
       </div>
       <svg class="chart" id="cChart" role="img" aria-label="Parameters by part"></svg>
-      <div class="grid kpis" id="cKpi" style="margin-top:12px"></div>
-      <div class="callout" id="cNote" style="margin-top:12px"></div>
+      <div class="grid kpis" id="cKpi"></div>
+      <div class="callout" id="cNote"></div>
     </div>
   </section>
 
