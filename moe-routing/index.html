@@ -1399,7 +1399,7 @@
     $('c3v').innerHTML = vsvg;
 
     // ---- Chart 3a: Expected Distinct Experts Activated vs Batch Size (log x) ----
-    const W = 500, H = 290, pad = { l: 48, r: 22, t: 22, b: 36 };
+    const W = 500, H = 290, pad = { l: 58, r: 22, t: 22, b: 36 };
     const pw = W - pad.l - pad.r, ph = H - pad.t - pad.b;
     const lx = (b) => pad.l + (Math.log2(b) / Math.log2(256)) * pw;
     const syA = (pct) => pad.t + ph - (pct / 100) * ph;

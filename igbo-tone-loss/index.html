@@ -606,7 +606,7 @@ function drawScore() {
     return { g, T, val, loo };
   });
   const plot = stats.filter((s) => Number.isFinite(s.val));
-  const W = 780, H = 330, m = { l: 54, r: 16, t: 28, b: 64 };
+  const W = 780, H = 344, m = { l: 54, r: 16, t: 28, b: 78 };
   const allVals = plot.flatMap((s) => [s.val, s.loo[0], s.loo[1]]).filter(Number.isFinite);
   const lo = Math.min(0, ...allVals), hi = Math.max(1, ...allVals);
   const y = (v) => H - m.b - (v - lo) / (hi - lo || 1) * (H - m.t - m.b), bw = (W - m.l - m.r) / Math.max(1, plot.length);
@@ -625,7 +625,7 @@ function drawScore() {
     }
     const topY = Math.min(y(0), y(s.val), Number.isFinite(s.loo[1]) ? y(s.loo[1]) : y(s.val));
     b += `<text x="${cx}" y="${Math.max(12, topY - 7)}" text-anchor="middle" class="lbl-strong lbl-halo" style="font-size:var(--t-xs)">${pct(s.val)}</text>`;
-    b += `<text x="${cx}" y="${H - 36}" text-anchor="middle" class="lbl-strong" style="font-size:var(--t-xs)">${s.g.name}</text>`;
+    s.g.name.split(/ (?=\()/).forEach((line, j) => { b += `<text x="${cx}" y="${H - 50 + j * 14}" text-anchor="middle" class="lbl-strong" style="font-size:var(--t-xs)">${line}</text>`; });
     b += `<text x="${cx}" y="${H - 22}" text-anchor="middle">${s.T.n} clips (${s.T.inf} inf.)</text>`;
     b += `<text x="${cx}" y="${H - 9}" text-anchor="middle">E=${s.T.E}</text>`;
   });

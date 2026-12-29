@@ -335,7 +335,7 @@ function drawTokens() {
 $('kC').onchange = drawTokens; $('kT').onchange = drawTokens; seg('kF', (v) => { kF = v; drawTokens(); });
 let cL = 'ibo', cF = 'nfd';
 function drawCost() {
-  const w = 900, rh = 40, m = { l: 112, r: 60, t: 26 }, h = m.t + D.tokenizers.length * rh + 26, max = 5, x = (v) => m.l + v / max * (w - m.l - m.r);
+  const w = 900, rh = 40, m = { l: 132, r: 60, t: 26 }, h = m.t + D.tokenizers.length * rh + 26, max = 5, x = (v) => m.l + v / max * (w - m.l - m.r);
   let b = '';
   for (let v = 0; v <= max; v++) b += `<line class="grid-l" x1="${x(v)}" x2="${x(v)}" y1="${m.t}" y2="${h - 22}"/><text x="${x(v)}" y="${h - 6}" text-anchor="middle">${v}x</text>`;
   D.tokenizers.forEach((t, i) => {
