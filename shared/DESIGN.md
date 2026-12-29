@@ -27,7 +27,7 @@ The page title scales with the screen. SVG charts scale with their width, so a 1
 
 ## Icons
 Few, and next to words: theme (sun or moon), copy link, external link, play, pause, stop. They come from `theme.css`; a page adds no markup.
-Links that open a new tab get the arrow automatically. The one icon without words is the theme button on phones, which keeps a spoken label.
+Links that open a new tab get the arrow automatically. On phones, the theme and "Copy link" buttons show only their icons and keep spoken labels. A plain copy turns the link icon into a tick; a warning after copying shows its words.
 
 ## Corners
 `--r-s` 4 (swatches, highlights, bars), `--r-m` 8 (controls, inset boxes), `--r-l` 12 (cards), `--r-pill` (tabs, badges, status pills).

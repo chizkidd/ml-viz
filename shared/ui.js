@@ -232,8 +232,9 @@
         var typed = textFields(document.getElementById(current)) === typedText[current];
         copyText(root.location.href.split('#')[0] + hashFor(current)).then(function (ok) {
           copy.textContent = !ok ? 'Copy it from the address bar' : typed ? 'Copied, without your text' : 'Copied';
+          copy.dataset.done = ok && !typed ? 'ok' : 'note';          // phones show a plain success as a tick
           clearTimeout(back);
-          back = setTimeout(function () { copy.textContent = 'Copy link'; }, 2500);
+          back = setTimeout(function () { copy.textContent = 'Copy link'; delete copy.dataset.done; }, 2500);
         });
       };
       var pair = document.createElement('span');                     // stays on one line when the bar wraps
