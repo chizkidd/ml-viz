@@ -22,7 +22,8 @@
     var btn = document.getElementById('themeBtn');
     if (btn) {
       btn.setAttribute('aria-pressed', String(t === 'dark'));
-      btn.setAttribute('aria-label', t === 'dark' ? 'Switch to light theme' : 'Switch to dark theme');
+      btn.title = t === 'dark' ? 'Switch to light theme' : 'Switch to dark theme';
+      btn.setAttribute('aria-label', btn.title);
       btn.textContent = t === 'dark' ? 'Theme: dark' : 'Theme: light';
     }
   }
@@ -232,7 +233,7 @@
         var typed = textFields(document.getElementById(current)) === typedText[current];
         copyText(root.location.href.split('#')[0] + hashFor(current)).then(function (ok) {
           copy.textContent = !ok ? 'Copy it from the address bar' : typed ? 'Copied, without your text' : 'Copied';
-          copy.dataset.done = ok && !typed ? 'ok' : 'note';          // phones show a plain success as a tick
+          copy.dataset.done = ok && !typed ? 'ok' : 'note';          // a plain success shows as a tick
           clearTimeout(back);
           back = setTimeout(function () { copy.textContent = 'Copy link'; delete copy.dataset.done; }, 2500);
         });

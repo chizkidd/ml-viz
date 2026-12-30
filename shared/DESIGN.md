@@ -26,8 +26,8 @@ Inside a wrapper that is not a card, use `.mt`.
 The page title scales with the screen. SVG charts scale with their width, so a 12 inside a shrunken chart draws smaller.
 
 ## Icons
-Few, and next to words: theme (sun or moon), copy link, external link, play, pause, stop. They come from `theme.css`; a page adds no markup.
-Links that open a new tab get the arrow automatically. On phones, the theme and "Copy link" buttons show only their icons and keep spoken labels. A plain copy turns the link icon into a tick; a warning after copying shows its words.
+Few, and next to words except in the top bar: theme (sun or moon), copy link, external link, play, pause, stop. They come from `theme.css`; a page adds no markup.
+Links that open a new tab get the arrow automatically. The theme and "Copy link" buttons show only their icons at every width; they keep spoken labels and say what they do on hover. A plain copy turns the link icon into a tick; a warning after copying shows its words.
 
 ## Corners
 `--r-s` 4 (swatches, highlights, bars), `--r-m` 8 (controls, inset boxes), `--r-l` 12 (cards), `--r-pill` (tabs, badges, status pills).
