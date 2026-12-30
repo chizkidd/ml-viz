@@ -29,7 +29,7 @@ Every page loads three shared files through relative links, so keep the folder l
 - `shared/ui.js`: persisted dark/light theme, accessible ARIA tabs with `#hash` deep-linking, links that carry a tab's settings, reduced-motion check, and hover/touch/focus SVG tooltips.
 - `shared/charts.js`: line and bar charts, axis ticks, number tiles and button rows. Diagrams that only one page needs stay in that page.
 
-**Links with settings.** Changing a slider or a choice updates the address, and "Copy link" copies it, for example `qlora/#memory?mM=Llama+3.2+3B&mR=v16&mG=v24`. A link holds the open tab's sliders, choices and random seeds. It leaves out playback position and anything typed into a text box. Settings are stored by element id, so renaming an id makes old links skip that setting. The comment above `keep` in `shared/ui.js` explains how to add a seed or leave something out.
+**Links with settings.** Changing a slider or a choice updates the address, and the link button at the top copies it, for example `qlora/#memory?mM=Llama+3.2+3B&mR=v16&mG=v24`. A link holds the open tab's sliders, choices and random seeds. It leaves out playback position and anything typed into a text box. Settings are stored by element id, so renaming an id makes old links skip that setting. The comment above `keep` in `shared/ui.js` explains how to add a seed or leave something out.
 
 ## Build & verify everything
 
