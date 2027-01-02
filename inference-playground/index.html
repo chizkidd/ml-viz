@@ -37,6 +37,8 @@
   .pool-row-label { font: 600 var(--t-xs) var(--sans); fill: var(--ink); }
   details.cal { margin-top: var(--s-3); }
   details.cal summary { cursor: pointer; font-weight: 600; font-size: var(--t-m); }
+  #schCal .vs { color: var(--muted); }
+  #schCal td, #schCompare td:first-child { white-space: nowrap; }
   .hero-note { display: flex; gap: var(--s-2); flex-wrap: wrap; align-items: center; margin: 0 0 var(--s-4); font-size: var(--t-m); color: var(--muted); }
 </style>
 <script src="../shared/ui.js"></script>
@@ -259,6 +261,35 @@
   <!-- ============ 5. SCHEDULING ============ -->
   <section class="panel" id="p5" hidden>
     <div class="card">
+      <h2>Try the scheduler yourself <span class="badge simulated">simulated</span></h2>
+      <div class="small">One engine loop, run live in your browser with costs read off the Qwen2.5 1.5B runs on the T4. Pick the traffic of one of the three tests below, then turn the three Stage 16 to 18 changes on and off.</div>
+      <div class="controls">
+        <div class="ctl"><label>Traffic</label><div class="seg" id="schTraffic"><button data-v="long" aria-pressed="true">Long prompts</button><button data-v="shared" aria-pressed="false">Shared opening</button><button data-v="pool" aria-pressed="false">Small pool</button></div></div>
+        <div class="ctl"><label for="schRate">Arrival rate (req/s) <span class="val" id="schRateV"></span></label><input type="range" id="schRate" min="0.5" max="6" step="0.5" value="3"></div>
+        <div class="ctl"><label for="schPool">Memory pool <span class="val" id="schPoolV"></span></label><input type="range" id="schPool" min="0" max="10" step="1" value="10"></div>
+        <div class="ctl"><label>&nbsp;</label><button class="btn" id="schNew" type="button">New traffic</button></div>
+      </div>
+      <div class="controls">
+        <div class="ctl"><label>Read prompts (Stage 16)</label><div class="seg" id="schPiece"><button data-v="0" aria-pressed="true">whole</button><button data-v="512" aria-pressed="false">512</button><button data-v="256" aria-pressed="false">256</button><button data-v="128" aria-pressed="false">128</button><button data-v="64" aria-pressed="false">64</button></div></div>
+        <div class="ctl"><label>Shared openings (Stage 17)</label><div class="seg" id="schCache"><button data-v="off" aria-pressed="true">read every time</button><button data-v="on" aria-pressed="false">reuse from cache</button></div></div>
+        <div class="ctl"><label>Memory (Stage 18)</label><div class="seg" id="schMemory"><button data-v="reserve" aria-pressed="true">reserve the whole reply</button><button data-v="lazy" aria-pressed="false">take blocks as needed</button></div></div>
+      </div>
+      <div class="small" id="schAbout"></div>
+      <div class="grid kpis" id="schKpis"></div>
+      <h3>Every step of the engine</h3>
+      <svg class="chart" id="schSteps" role="img" aria-label="How long each engine step took, over time"></svg>
+      <div class="legend"><span><i style="background:var(--c-a)"></i>reading a prompt: every streaming reply waits</span><span><i style="background:var(--c-c)"></i>one token for every running reply</span><span><i style="background:var(--bad)"></i>a reply paused to free memory</span></div>
+      <h3>The memory pool</h3>
+      <svg class="chart" id="schPoolChart" role="img" aria-label="Blocks in use, reserved and cached over time"></svg>
+      <div class="legend"><span><i style="background:var(--c-b)"></i>holding tokens</span><span><i class="hatch"></i>reserved, still empty</span><span><i style="background:var(--c-d)"></i>cached opening, not in use</span><span><i class="dash"></i>pool size</span></div>
+      <div class="callout" id="schNote"></div>
+      <div class="tbl-wrap"><table class="t" id="schCompare"></table></div>
+      <details class="cal"><summary>How close is the simulator to the measurements?</summary>
+        <div class="small">The same settings as the measured runs below, averaged over five random traces, next to what the engine did. The costs were read off the Stage 16 runs, so the long-prompt rows check the fit. The other two tests are a real check. The simulator does not model the GPU warming up, sampling or HTTP, and its traces are drawn like the measured ones, not copied, so most cells land within about a third of the measurement. A few are off by two to three times: the first token with pieces of 128, the first token when a small pool takes blocks as needed, and goodput for the shared opening read every time. These sit where the queue is close to overflowing, and small timing errors there grow large. Trust the direction of each change more than any single number.</div>
+        <div class="tbl-wrap"><table class="t" id="schCal"></table></div>
+      </details>
+    </div>
+    <div class="mt card">
       <h2>Cut long prompts into pieces <span class="badge measured">measured</span></h2>
       <div class="small">Reading a long prompt in one go freezes every reply that is already streaming. Stage 16 reads it in pieces and lets the other replies produce a token between pieces (chunked prefill). 40 requests on a Tesla T4, prompts up to 2,048 tokens.</div>
       <div class="controls">
@@ -428,6 +459,124 @@ function summarize(items, B, makespan, maxItlMs, kvBlockedSteps) {
   const heldLane = items.reduce((s, x) => s + (x.hold - x.start), 0), usefulLane = items.reduce((s, x) => s + (x.done - x.start), 0);
   return { items, B, makespan, goodput: toks / makespan, latP50: pct(lat, .5), latP99: pct(lat, .99), ttftP50: pct(ttft, .5),
     laneUse: usefulLane / (B * makespan), laneHeld: heldLane / (B * makespan), maxItlMs, kvBlockedSteps };
+}
+
+// ---- Scheduler lab (Stages 16 to 18): one request stream through one engine step loop ----
+// Costs for Qwen2.5 1.5B on the T4, read off the Stage 16 runs: a prompt piece of n tokens costs about 0.167 ms per token with a
+// floor of 33 ms (the single-prompt overhead table), plus a little for every token already in the cache that the piece attends to;
+// a decode step costs about 19 ms plus 0.5 ms per running request (decode_p50 of 22 to 23 ms at a median batch of 6 to 7).
+const SCHED_COST = { pieceFloor: 33, piecePerTok: 0.167, piecePerCtx: 0.035, stepBase: 19, stepPerSeq: 0.5 };
+const pieceMs = (n, ctx) => Math.max(SCHED_COST.pieceFloor, SCHED_COST.piecePerTok * n) + SCHED_COST.piecePerCtx * n * ctx / 1000;
+const decodeMs = (n) => SCHED_COST.stepBase + SCHED_COST.stepPerSeq * n;
+
+// The three traffic patterns the stages measured (bench/workload.py in mini-vllm), with their request counts, rates, pools and targets.
+const SCHED_TRAFFIC = {
+  long: { n: 40, rate: 3, blocks: 1024, slo: { ttft: 4, tpot: 0.1 }, prompts: [64, 128, 256, 1024, 1536, 2048], short: [32, 64], long: [96, 160], pLong: 0.35 },
+  shared: { n: 40, rate: 4, blocks: 1024, slo: { ttft: 2, tpot: 0.1 }, prefix: 1024, nPrefix: 2, prompts: [32, 64, 128, 256], short: [32, 64], long: [96, 128], pLong: 0.25 },
+  pool: { n: 36, rate: 1.5, blocks: 128, slo: { ttft: 2, tpot: 0.1 }, prompts: [64, 96, 128], short: [48, 96], long: [256, 384], pLong: 0.5 },
+};
+
+function makeSchedTrace(kind, rate, seed = 1) {
+  const W = SCHED_TRAFFIC[kind], r = rng(seed * 7919 + 17), pick = (a) => a[Math.floor(r() * a.length)], within = ([a, b]) => a + Math.floor(r() * (b - a + 1));
+  let t = 0; const reqs = [];
+  for (let i = 0; i < W.n; i++) {
+    t += -Math.log(1 - r()) / rate;
+    const prefixId = W.prefix ? Math.floor(r() * W.nPrefix) : null, rest = pick(W.prompts);
+    reqs.push({ id: i, arrival: t, prompt: (W.prefix || 0) + rest, prefixId, prefixLen: W.prefix || 0, out: within(r() < W.pLong ? W.long : W.short) });
+  }
+  return reqs;
+}
+
+// One engine loop. opts: chunk (0 = whole prompts), prefix (share cached openings), lazy (take blocks as a reply grows, pause the newest
+// request when the pool runs out and recompute it later), blocks, slo. Whole prompts: every admitted request is read in the same step,
+// as in Stage 15. Pieces: one request reads at a time, one piece per step, as in Stage 16. Reserve: a request holds blocks for its whole
+// prompt and reply from the start, as before Stage 18.
+function simSched(reqs, opts) {
+  const BS = 16, maxSeqs = 32, pool = opts.blocks, chunk = opts.chunk > 0 ? opts.chunk : 0, slo = opts.slo;
+  const blocksFor = (tok) => Math.ceil(tok / BS);
+  const q = reqs.map((x) => ({ ...x, done: 0, gen: 0, own: 0, first: null, last: null, cached: 0, readLeft: 0, ctx: 0, held: null, pauses: 0 }));
+  const cache = new Map();      // prefixId -> { blocks, refs, used, ready }
+  let pausesAt = [], waiting = [], running = [], reading = [], t = 0, next = 0, free = pool, steps = [], mem = [], gaps = [], preempt = 0, redo = 0, work = 0;
+  const cacheBlocks = () => { let b = 0; for (const c of cache.values()) b += c.blocks; return b; };
+  const evict = (need) => { // free unused cached openings, oldest use first
+    const idle = [...cache.entries()].filter(([, c]) => c.refs === 0 && c.ready).sort((a, b) => a[1].used - b[1].used);
+    for (const [k, c] of idle) { if (free >= need) break; cache.delete(k); free += c.blocks; }
+    return free >= need;
+  };
+  const release = (x) => {
+    free += x.own; x.own = 0;
+    if (x.held !== null) { const c = cache.get(x.held); if (c) { c.refs--; c.used = t; } x.held = null; }
+  };
+  const admit = (x) => { // decide what is cached and how many blocks to take now
+    let cached = 0, c = null;
+    if (opts.prefix && x.prefixId !== null && x.gen === 0) { c = cache.get(x.prefixId) || null; if (c && c.ready) { cached = blocksFor(x.prefixLen) * BS; c.refs++; } else c = null; }
+    const total = x.prompt + x.gen, need = opts.lazy ? blocksFor(total + 1) - cached / BS : blocksFor(total + (x.out - x.gen)) - cached / BS;
+    if (running.length + reading.length >= maxSeqs || (free < need && !evict(need))) { if (c) c.refs--; return false; }
+    free -= need; x.own = need; x.cached = cached; x.ctx = cached; x.readLeft = total - cached;
+    if (c) { c.used = t; x.held = x.prefixId; }
+    return true;
+  };
+  const finishRead = (x) => {
+    if (opts.prefix && x.prefixId !== null && x.held === null && !cache.has(x.prefixId)) { // this request's opening becomes a shared cached opening
+      const b = blocksFor(x.prefixLen); cache.set(x.prefixId, { blocks: b, refs: 1, used: t, ready: true }); x.own -= b; x.held = x.prefixId;
+    }
+    if (x.gen === 0) { x.gen = 1; x.first = t; x.last = t; } // reading a prompt also gives the first token; a resumed reply keeps waiting for its next one
+    running.push(x);
+  };
+  let guard = 0;
+  while ((next < q.length || waiting.length || running.length || reading.length) && guard++ < 200000) {
+    while (next < q.length && q[next].arrival <= t) waiting.push(q[next++]);
+    if (!waiting.length && !running.length && !reading.length) { t = q[next].arrival; continue; }
+    let pf = 0;
+    if (chunk) {
+      if (!reading.length && waiting.length && admit(waiting[0])) reading.push(waiting.shift());
+      const x = reading[0];
+      if (x) { const n = Math.min(chunk, x.readLeft); pf = pieceMs(n, x.ctx); x.readLeft -= n; x.ctx += n; work += n; if (!x.readLeft) { reading.shift(); t += pf / 1000; finishRead(x); t -= pf / 1000; } }
+    } else {
+      const now = [];
+      while (waiting.length && admit(waiting[0])) now.push(waiting.shift());
+      for (const x of now) { pf += pieceMs(x.readLeft, x.ctx); work += x.readLeft; x.ctx += x.readLeft; x.readLeft = 0; }
+      t += pf / 1000; now.forEach(finishRead); t -= pf / 1000;
+    }
+    t += pf / 1000;
+    if (pf) steps.push({ t, ms: pf, kind: 'read' });
+    if (!pf && !running.length && !reading.length && waiting.length && (next >= q.length || q[next].arrival > t)) { // nothing can run: the head can never fit
+      const x = waiting.shift(); x.rejected = true; x.first = Infinity; x.done = t; continue;
+    }
+    // a decode step for every request that already has a token; new blocks first if memory is taken as needed
+    const dec = running.filter((x) => x.last < t || pf === 0);
+    if (opts.lazy) {
+      for (const x of [...dec]) {
+        if (!running.includes(x)) continue;
+        if ((x.prompt + x.gen) % BS !== 0) continue;
+        while (free < 1 && !evict(1)) { // pause the newest running request and give its blocks back
+          const v = running.reduce((a, b) => (b.arrival > a.arrival ? b : a));
+          running.splice(running.indexOf(v), 1); release(v); v.pauses++; preempt++; pausesAt.push(t); redo += v.prompt + v.gen; waiting.unshift(v);
+          if (v === x) break;
+        }
+        if (running.includes(x)) { free--; x.own++; }
+      }
+    }
+    const go = dec.filter((x) => running.includes(x));
+    if (go.length) {
+      const ms = decodeMs(go.length); t += ms / 1000; steps.push({ t, ms, kind: 'decode' });
+      for (const x of go) {
+        gaps.push(t - x.last); x.last = t; x.gen++;
+        if (x.gen >= x.out) { x.done = t; running.splice(running.indexOf(x), 1); release(x); }
+      }
+    }
+    let inCache = 0, idle = 0;
+    for (const c of cache.values()) (c.refs ? (inCache += c.blocks) : (idle += c.blocks));
+    const live = [...running, ...reading], written = live.reduce((a, x) => a + Math.min(x.own, Math.max(0, blocksFor(x.prompt + x.gen) - x.cached / BS)), 0);
+    mem.push({ t, written: written + inCache, reserved: live.reduce((a, x) => a + x.own, 0) - written, cached: idle, running: running.length, waiting: waiting.length });
+  }
+  const start = q[0].arrival, end = Math.max(...q.map((x) => x.done)), P = (a, p) => pct(a, p);
+  const ttft = q.map((x) => x.first - x.arrival), tpot = q.map((x) => (x.rejected ? Infinity : x.out > 1 ? (x.done - x.first) / (x.out - 1) : 0));
+  const ok = q.map((x, i) => ttft[i] <= slo.ttft && tpot[i] <= slo.tpot);
+  const good = q.reduce((a, x, i) => a + (ok[i] ? x.out : 0), 0);
+  return { steps, mem, pool, gaps, pausesAt, rejected: q.filter((x) => x.rejected).length, ttftP50: P(ttft, 0.5), tpotP50: P(tpot, 0.5), stallP99: P(gaps, 0.99) * 1000, stallMax: Math.max(...gaps) * 1000,
+    goodput: good / (end - start), slo: ok.filter(Boolean).length / q.length, preempt, redoShare: redo / Math.max(1, work + redo),
+    batchMax: Math.max(0, ...mem.map((m) => m.running)), span: end - start, done: q.every((x) => x.done > 0 && !x.rejected) };
 }
 
 // What each bar of the ablation chart is. Wording differs by model size only where the runs did.
@@ -958,7 +1107,101 @@ function drawCap() {
 let cSize = '1.5B', cRate = 3, xSize = '1.5B', lMode = 'full', lSize = '1.5B';
 const pct = (v) => fmt(v * 100, 0) + '%', secs = (s) => (s < 1 ? fmt(s * 1000, 0) + ' ms' : fmt(s, 1) + ' s');
 const table = (id, head, rows) => { $(id).innerHTML = `<tr>${head.map((h) => `<th>${h}</th>`).join('')}</tr>` + rows.map((r) => `<tr>${r.map((c) => `<td>${c}</td>`).join('')}</tr>`).join(''); };
+// ---- Scheduler lab ----
+const SCH_POOLS = [96, 128, 160, 192, 224, 256, 320, 384, 512, 768, 1024];
+const SCH_ABOUT = {
+  long: 'Like the Stage 16 test: 40 requests, over a third with prompts of 1,024 to 2,048 tokens. Target: first token within 4 s, at most 100 ms per token.',
+  shared: 'Like the Stage 17 test: 40 requests, each starting with one of two shared openings of 1,024 tokens. Target: first token within 2 s, at most 100 ms per token.',
+  pool: 'Like the Stage 18 test: 36 requests with short prompts and replies of up to 384 tokens, in a small pool. Target: first token within 2 s, at most 100 ms per token.',
+};
+const SCH_MIN = { long: 160, shared: 96, pool: 96 }; // the smallest pool that can hold the longest request
+let sch = { traffic: 'long', rate: 3, pool: 10, chunk: 0, cache: false, lazy: false, seed: 1 };
+const schOpts = (o = {}) => ({ chunk: sch.chunk, prefix: sch.cache, lazy: sch.lazy, blocks: SCH_POOLS[sch.pool], slo: SCHED_TRAFFIC[sch.traffic].slo, ...o });
+const schRun = (o) => simSched(makeSchedTrace(sch.traffic, sch.rate, sch.seed), schOpts(o));
+function initLab() {
+  seg('schTraffic', (v) => {
+    sch.traffic = v; const W = SCHED_TRAFFIC[v];
+    $('schRate').value = sch.rate = W.rate; $('schPool').value = sch.pool = SCH_POOLS.indexOf(W.blocks); drawLab();
+  });
+  $('schRate').oninput = () => { sch.rate = +$('schRate').value; drawLab(); };
+  $('schPool').oninput = () => { sch.pool = +$('schPool').value; drawLab(); };
+  seg('schPiece', (v) => { sch.chunk = +v; drawLab(); });
+  seg('schCache', (v) => { sch.cache = v === 'on'; drawLab(); });
+  seg('schMemory', (v) => { sch.lazy = v === 'lazy'; drawLab(); });
+  $('schNew').onclick = () => { sch.seed++; drawLab(); };
+  if (window.mlViz) window.mlViz.keep('schNew', () => sch.seed, (v) => { sch.seed = v; drawLab(); });
+  drawLab();
+}
+function schFrame(svg, w, h, m, x1, y1, yfmt, xTitle, yTitle) {
+  const sx = scale(0, x1, m.l, w - m.r), sy = scale(0, y1, h - m.b, m.t);
+  let b = '';
+  niceTicks(0, y1, 4).forEach((t) => { b += `<line class="grid-l" x1="${m.l}" x2="${w - m.r}" y1="${sy(t)}" y2="${sy(t)}"/><text x="${m.l - 6}" y="${sy(t) + 4}" text-anchor="end">${yfmt(t)}</text>`; });
+  niceTicks(0, x1, w < 600 ? 4 : 8).forEach((t) => { b += `<line class="axis" x1="${sx(t)}" x2="${sx(t)}" y1="${h - m.b}" y2="${h - m.b + 4}"/><text x="${sx(t)}" y="${h - m.b + 17}" text-anchor="middle">${fmt(t, 0)}</text>`; });
+  b += `<line class="axis" x1="${m.l}" x2="${w - m.r}" y1="${h - m.b}" y2="${h - m.b}"/><text x="${(m.l + w - m.r) / 2}" y="${h - 4}" text-anchor="middle">${xTitle}</text><text x="4" y="11">${yTitle}</text>`;
+  svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
+  return { sx, sy, b };
+}
+function drawLab() {
+  const minIdx = SCH_POOLS.findIndex((n) => n >= SCH_MIN[sch.traffic]);
+  $('schPool').min = minIdx; if (sch.pool < minIdx) $('schPool').value = sch.pool = minIdx;
+  const blocks = SCH_POOLS[sch.pool];
+  $('schRateV').textContent = fmt(sch.rate, 1);
+  $('schPoolV').textContent = `${blocks} blocks (${fmt(blocks * 16, 0)} tokens)`;
+  $('schAbout').textContent = SCH_ABOUT[sch.traffic];
+  const r = schRun(), base = schRun({ chunk: 0, prefix: false, lazy: false });
+  $('schKpis').innerHTML = kpi('b', fmt(r.stallP99, 0) + ' <span style="font-size:var(--t-s);font-weight:500">ms</span>', 'pause between tokens, 99th percentile') +
+    kpi('', secs(r.stallMax / 1000), 'longest pause in one reply') + kpi('', secs(r.ttftP50), 'median wait for the first token') +
+    kpi('', fmt(r.goodput, 0) + ' tok/s', 'goodput (replies that met the target)') + kpi('', pct(r.slo), 'requests that met the target') +
+    kpi('', String(r.preempt), 'replies paused to free memory');
+  // every step
+  const W = $('schSteps').clientWidth && $('schSteps').clientWidth < 600 ? 480 : 1000, steps = r.steps, t0 = makeSchedTrace(sch.traffic, sch.rate, sch.seed)[0].arrival, x1 = Math.max(...steps.map((s) => s.t)) - t0;
+  const y1 = Math.max(120, ...steps.map((s) => s.ms)) * 1.08, f1 = schFrame($('schSteps'), W, 230, { l: 50, r: 12, t: 22, b: 36 }, x1, y1, (v) => fmt(v, 0), 'seconds since the first request', 'how long the step took (ms)');
+  let b1 = f1.b;
+  steps.forEach((s) => { const x = f1.sx(s.t - t0).toFixed(1); b1 += `<line x1="${x}" x2="${x}" y1="${f1.sy(0)}" y2="${f1.sy(s.ms).toFixed(1)}" stroke="${s.kind === 'read' ? 'var(--c-a)' : 'var(--c-c)'}" stroke-width="1.2" opacity="${s.kind === 'read' ? 0.9 : 0.45}"/>`; });
+  r.pausesAt.forEach((t) => { b1 += `<circle cx="${f1.sx(t - t0).toFixed(1)}" cy="${f1.sy(y1 * 0.96).toFixed(1)}" r="3" fill="var(--bad)"/>`; });
+  $('schSteps').innerHTML = b1;
+  // memory
+  const n = r.mem.length, every = Math.max(1, Math.floor(n / 500)), pts = r.mem.filter((_, i) => i % every === 0 || i === n - 1);
+  const f2 = schFrame($('schPoolChart'), W, 210, { l: 50, r: 12, t: 22, b: 36 }, x1, blocks * 1.1, (v) => fmt(v, 0), 'seconds since the first request', 'blocks of 16 tokens');
+  const area = (lo, hi) => 'M' + pts.map((p) => `${f2.sx(p.t - t0).toFixed(1)},${f2.sy(hi(p)).toFixed(1)}`).join(' L') + ' L' + [...pts].reverse().map((p) => `${f2.sx(p.t - t0).toFixed(1)},${f2.sy(lo(p)).toFixed(1)}`).join(' L') + 'Z';
+  const w1 = (p) => p.written, w2 = (p) => p.written + p.reserved, w3 = (p) => p.written + p.reserved + p.cached;
+  $('schPoolChart').innerHTML = f2.b + `<defs><pattern id="schHatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="2.5" height="6" fill="var(--hatch)"/></pattern></defs>` +
+    `<path d="${area(() => 0, w1)}" fill="var(--c-b)" opacity="0.85"/><path d="${area(w1, w2)}" fill="url(#schHatch)"/><path d="${area(w2, w3)}" fill="var(--c-d)" opacity="0.7"/>` +
+    `<line x1="${f2.sx(0)}" x2="${f2.sx(x1)}" y1="${f2.sy(blocks)}" y2="${f2.sy(blocks)}" stroke="var(--muted)" stroke-dasharray="6 4"/>`;
+  // what each change did
+  const on = [];
+  const cmp = (o) => schRun(o);
+  if (sch.chunk) { const a = cmp({ chunk: 0 }); on.push(`Pieces of <b>${sch.chunk}</b> cut the 99th-percentile pause from <b>${fmt(a.stallP99, 0)}</b> to <b>${fmt(r.stallP99, 0)} ms</b>, and moved the median first token from <b>${secs(a.ttftP50)}</b> to <b>${secs(r.ttftP50)}</b>.`); }
+  if (sch.cache) { const a = cmp({ prefix: false }); on.push(`Reusing cached openings moved the median first token from <b>${secs(a.ttftP50)}</b> to <b>${secs(r.ttftP50)}</b> and goodput from <b>${fmt(a.goodput, 0)}</b> to <b>${fmt(r.goodput, 0)} tok/s</b>.` + (sch.traffic === 'shared' ? '' : ' This traffic shares no openings, so there is nothing to reuse.')); }
+  if (sch.lazy) { const a = cmp({ lazy: false }); on.push(`Taking blocks as needed moved goodput from <b>${fmt(a.goodput, 0)}</b> to <b>${fmt(r.goodput, 0)} tok/s</b>, with up to <b>${r.batchMax}</b> replies running at once instead of <b>${a.batchMax}</b>.` + (r.preempt ? ` It paused <b>${r.preempt}</b> times, and the unluckiest reply waited <b>${secs(r.stallMax / 1000)}</b> between two tokens.` : ' The pool never ran out, so nothing was paused.')); }
+  $('schNote').innerHTML = (on.length ? on.join(' ') : 'All three changes are off: this is how the engine ran in Stage 15. Turn one on to see what it changes.') +
+    (r.rejected ? ` <b>${r.rejected}</b> request${r.rejected > 1 ? 's' : ''} could never fit in this pool and ${r.rejected > 1 ? 'were' : 'was'} turned away.` : '');
+  const row = (name, x) => [name, fmt(x.stallP99, 0) + ' ms', secs(x.stallMax / 1000), secs(x.ttftP50), fmt(x.goodput, 0) + ' tok/s', pct(x.slo), x.preempt];
+  table('schCompare', ['', 'pause, 99th pct', 'longest pause', 'median first token', 'goodput', 'met target', 'paused'], [row('all three off (Stage 15)', base), row('your settings', r)]);
+  drawLabCal();
+}
+function drawLabCal() {
+  const avg = (o, rate) => { const rs = [1, 2, 3, 4, 5].map((sd) => simSched(makeSchedTrace(sch.traffic, rate, sd), { slo: SCHED_TRAFFIC[sch.traffic].slo, ...o })); const m = (k) => rs.reduce((a, x) => a + x[k], 0) / rs.length; return { stallP99: m('stallP99'), stallMax: m('stallMax'), ttft: m('ttftP50'), good: m('goodput'), slo: m('slo') }; };
+  const pair = (s, m, f) => `${f(s)} <span class="vs">/ ${f(m)}</span>`, ms0 = (v) => fmt(v, 0), g = (v) => fmt(v, 0);
+  let head, rows;
+  if (sch.traffic === 'long') {
+    head = ['setting at 3 req/s', 'pause, 99th pct (ms)', 'median first token', 'goodput (tok/s)'];
+    rows = [0, 512, 256, 128, 64].map((c) => { const s = avg({ chunk: c, blocks: 1024 }, 3), m = D.chunk.find((x) => x.size === '1.5B' && x.rate === 3 && x.chunk_size === (c || null));
+      return [c ? `pieces of ${c}` : 'whole prompts', pair(s.stallP99, m.stall_p99_ms, ms0), pair(s.ttft, m.ttft_p50_s, secs), pair(s.good, m.goodput_tok_s, g)]; });
+  } else if (sch.traffic === 'shared') {
+    head = ['setting at 4 req/s', 'longest pause (ms)', 'median first token', 'goodput (tok/s)'];
+    rows = [['P0', 'read every time', {}], ['P1', 'reuse from cache', { prefix: true }], ['P2', 'reuse, pieces of 256', { prefix: true, chunk: 256 }]].map(([v, name, o]) => {
+      const s = avg({ blocks: 1024, ...o }, 4), m = D.prefix.find((x) => x.size === '1.5B' && x.rate === 4 && x.variant === v);
+      return [name, pair(s.stallMax, m.stall_max_ms, ms0), pair(s.ttft, m.ttft_p50_s, secs), pair(s.good, m.goodput_tok_s, g)]; });
+  } else {
+    head = ['setting at 1.5 req/s', 'met target', 'median first token', 'goodput (tok/s)'];
+    rows = D.lazy_pool.full.filter((x) => x.num_blocks <= 160).map((m) => { const s = avg({ blocks: m.num_blocks, lazy: m.variant === 'E1' }, 1.5);
+      return [`${m.num_blocks} blocks, ${m.variant === 'E1' ? 'as needed' : 'reserve'}`, pair(s.slo, m.slo_attainment, pct), pair(s.ttft, m.ttft_p50_s, secs), pair(s.good, m.goodput_tok_s, g)]; });
+  }
+  table('schCal', head.map((h, i) => (i ? `${h}<br>simulated / measured` : h)), rows);
+}
 function initSched() {
+  initLab();
   seg('ckSize', (v) => { cSize = v; drawChunk(); });
   seg('ckRate', (v) => { cRate = +v; drawChunk(); });
   seg('pxSize', (v) => { xSize = v; drawPrefix(); });
