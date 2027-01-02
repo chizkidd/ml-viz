@@ -17,6 +17,8 @@
     { "name": "Igbo speech and text", "steps": [
       ["igbo-tone-loss", "what a speech model does to tone marks"],
       ["tone-marks-in-text", "how the same marks trip up search, scoring and tokenizers"] ] },
+    { "name": "Reading results", "steps": [
+      ["difference-real", "tell a real gap from luck, and count the runs it takes"] ] },
     { "name": "Reinforcement learning", "steps": [
       ["td-lambda", "learn how good each state is"],
       ["policy-gradients", "learn what to do directly"] ] }
@@ -95,6 +97,12 @@
     "policy-gradients": { "title": "Policy Gradients",
       "preview": ["p2", "#c2a", "How a learned baseline steadies training"],
       "Data": "None measured. Everything is computed in your browser by {sim:src/sim.js}.",
-      "Check": "Values are compared with exact solutions. {tests:tests/test_pg.js}" }
+      "Check": "Values are compared with exact solutions. {tests:tests/test_pg.js}" },
+    "difference-real": { "title": "Is This Difference Real?",
+      "preview": ["p2", "#abl", "Which gaps in an ablation are bigger than the noise?"],
+      "Data": "Serving runs from Stages 13 to 15 in {mini-vllm@9303149:results}, 31 December 2026. Image accuracies from {masked-autoencoder@15e52e0:results}, 26 December 2026. The redrawn test sets and repeated comparisons are computed in your browser.",
+      "Hardware": "Serving: one Tesla T4. Images: one L4 GPU per training run.",
+      "Runs": "Each serving session ran its baseline twice, giving eight repeat pairs per session; every other setting ran once. Each image recipe was trained once.",
+      "Check": "{script:extract_data.py} on those commits gives this page's data exactly. {tests:tests/test_diff.js}" }
   }
 }

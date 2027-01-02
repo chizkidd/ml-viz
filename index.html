@@ -44,6 +44,7 @@
     <div class="path"><h3>Building and training a model</h3><ol><li><a href="gpt2-lab/">GPT-2 Lab</a>: train a small GPT-2 from nothing and watch it learn to write</li><li><a href="moe-routing/">Mixture-of-Experts Routing</a>: use only part of a large model for each token</li><li><a href="muon-optimizers/">Muon &amp; MuonClip</a>: how the weights are updated</li><li><a href="qlora/">QLoRA</a>: fine-tune a model on one GPU</li></ol></div>
     <div class="path"><h3>Learning from images</h3><ol><li><a href="masked-autoencoder/">Masked Autoencoders</a>: learn what images look like by filling gaps</li><li><a href="diffusion-sampling/">Diffusion Sampling</a>: make new images from noise</li></ol></div>
     <div class="path"><h3>Igbo speech and text</h3><ol><li><a href="igbo-tone-loss/">Igbo tone-loss explorer</a>: what a speech model does to tone marks</li><li><a href="tone-marks-in-text/">How Tone Marks Break Text</a>: how the same marks trip up search, scoring and tokenizers</li></ol></div>
+    <div class="path"><h3>Reading results</h3><ol><li><a href="difference-real/">Is This Difference Real?</a>: tell a real gap from luck, and count the runs it takes</li></ol></div>
     <div class="path"><h3>Reinforcement learning</h3><ol><li><a href="td-lambda/">TD(λ) and the deadly triad</a>: learn how good each state is</li><li><a href="policy-gradients/">Policy Gradients</a>: learn what to do directly</li></ol></div>
   </div>
 <!--site:end-->
@@ -107,6 +108,11 @@
     <a class="card vcard" href="tone-marks-in-text/">
       <div class="tag">Language and text</div><h2>How Tone Marks Break Text</h2>
       <p>One marked Igbo letter can be stored four ways that look the same. See a search miss words, a perfect transcript score badly, and tokenizers lose the marks on Igbo and Yoruba.</p>
+      <span class="badge measured">measured</span> <span class="badge simulated">computed live</span>
+    </a>
+    <a class="card vcard" href="difference-real/">
+      <div class="tag">Reading results</div><h2>Is This Difference Real?</h2>
+      <p>Redraw a test set and watch a 0.7-point gap come and go. See how far a serving test moves when rerun, which ablation gaps survive that, and how many runs it takes to tell.</p>
       <span class="badge measured">measured</span> <span class="badge simulated">computed live</span>
     </a>
     <a class="card vcard" href="td-lambda/">

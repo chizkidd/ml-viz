@@ -25,6 +25,7 @@ python3 qlora/build.py
 python3 gpt2-lab/build.py
 python3 masked-autoencoder/build.py
 python3 tone-marks-in-text/build.py
+python3 difference-real/build.py
 
 if [ "${1:-}" = "--check-clean" ]; then
   echo "==> Checking for generated HTML drift"
@@ -41,7 +42,8 @@ if [ "${1:-}" = "--check-clean" ]; then
     qlora/index.html \
     gpt2-lab/index.html \
     masked-autoencoder/index.html \
-    tone-marks-in-text/index.html
+    tone-marks-in-text/index.html \
+    difference-real/index.html
 fi
 
 echo "==> Running shared chart tests"
@@ -86,6 +88,9 @@ node masked-autoencoder/tests/test_mae.js
 
 echo "==> Running tone-marks-in-text tests"
 node tone-marks-in-text/tests/test_tone.js
+
+echo "==> Running difference-real tests"
+node difference-real/tests/test_diff.js
 
 echo "==> Running td-lambda tests (Node vs NumPy)"
 if python3 -c "import numpy" 2>/dev/null; then
