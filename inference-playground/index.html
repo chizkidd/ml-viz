@@ -22,6 +22,16 @@
   .gantt-wrap svg { min-width: 680px; }
   .scrub { display: flex; align-items: center; gap: var(--s-3); }
   .scrub input { flex: 1; }
+  #ablKey i { display: inline-block; width: 11px; height: 11px; border-radius: var(--r-s); margin-right: var(--s-2); vertical-align: -1px; }
+  #ablKey td { vertical-align: top; }
+  #ablKey td:first-child { white-space: nowrap; font-weight: 600; }
+  #ablWords { display: grid; gap: var(--s-2); }
+  .abl-side { display: flex; flex-direction: column-reverse; gap: var(--s-4); }
+  .abl-side { align-self: stretch; }
+  .abl-side .card { margin: 0; }
+  .abl-side .card:first-child { flex: 1; }
+  @media (max-width: 860px) { .abl-side { flex-direction: column; } } /* the words follow the chart they explain */
+  #ablWords b { color: var(--ink); }
   #ssTable :is(th, td):nth-child(2) { text-align: left; }
   .tt { font: var(--t-xs) var(--mono); color: var(--muted); min-width: 7ch; text-align: right; }
   .pool-row-label { font: 600 var(--t-xs) var(--sans); fill: var(--ink); }
@@ -217,24 +227,32 @@
         <svg class="chart" id="vModes" role="img" aria-label="Stage 12 eager vs static vs graph median TPOT"></svg>
         <div class="legend"><span><i style="background:var(--c-c)"></i>eager</span><span><i style="background:var(--c-a)"></i>static buckets (uncaptured)</span><span><i style="background:var(--c-b)"></i>CUDA graph</span></div>
       </div>
-      <div class="card">
-        <div class="row-head">
-          <div><h2>Ablations at 8 req/s <span class="badge measured">measured</span></h2>
-            <div class="small" id="ablSub">In-process median TPOT (ms) at 8 req/s on the selected model size. Lower is better.</div></div>
-          <div class="seg" id="segAbl"><button data-v="s13" aria-pressed="true">Stage 13 levers</button><button data-v="s14" aria-pressed="false">Stage 14 kernels</button><button data-v="s15" aria-pressed="false">Stage 15 kernels</button></div>
-        </div>
-        <svg class="chart" id="vAbl" role="img" aria-label="Stage 13, 14 and 15 ablations at 8 req/s"></svg>
-        <div class="callout" id="ablNote"></div>
-      </div>
-    </div>
-    <div class="mt grid two">
       <div class="card"><h2>Single request latency <span class="badge measured">measured</span></h2>
         <div class="small">No queueing, 128 new tokens, mean over three workloads (Stage 12 HTTP). Lower is better.</div>
         <svg class="chart" id="vSingle" role="img" aria-label="Single-stream time per token"></svg></div>
-      <div class="card"><h2>Capacity (90% SLO attainment) <span class="badge measured">measured</span></h2>
+    </div>
+    <div class="mt split">
+      <div class="card">
+        <div class="row-head">
+          <div><h2>Ablations at 8 req/s <span class="badge measured">measured</span></h2>
+            <div class="small" id="ablSub">Median time per output token (TPOT) with 8 requests arriving per second, measured inside the engine without HTTP. Lower is better. The model size is set at the top of this tab.</div></div>
+          <div class="seg" id="segAbl"><button data-v="s13" aria-pressed="true">Stage 13 levers</button><button data-v="s14" aria-pressed="false">Stage 14 kernels</button><button data-v="s15" aria-pressed="false">Stage 15 kernels</button></div>
+        </div>
+        <svg class="chart" id="vAbl" role="img" aria-label="Stage 13, 14 and 15 ablations at 8 req/s"></svg>
+        <div class="legend"><span><i style="background:var(--c-a)"></i>starting point</span><span><i style="background:var(--c-c)"></i>variant</span><span><i style="background:var(--c-b)"></i>fastest</span></div>
+        <table class="t" id="ablKey"></table>
+        <div class="callout" id="ablNote"></div>
+      </div>
+      <div class="abl-side">
+        <div class="card">
+          <h2>Words used in the ablations</h2>
+          <div class="small" id="ablWords"></div>
+        </div>
+        <div class="card"><h2>Capacity (90% SLO attainment) <span class="badge measured">measured</span></h2>
         <div class="small" id="capSub"></div>
         <div style="overflow-x:auto"><table class="t" id="capTable"></table></div>
         <div class="small">Highest tested arrival rate where &ge;90% of requests met latency targets. Sweep stopped at 8 req/s ("8+" means did not break yet). Stages 13 to 15 raised 1.5B capacity from 2 req/s to 8+ req/s (100% SLO in Stages 14 and 15).</div></div>
+      </div>
     </div>
   </section>
 
@@ -411,6 +429,72 @@ function summarize(items, B, makespan, maxItlMs, kvBlockedSteps) {
   return { items, B, makespan, goodput: toks / makespan, latP50: pct(lat, .5), latP99: pct(lat, .99), ttftP50: pct(ttft, .5),
     laneUse: usefulLane / (B * makespan), laneHeld: heldLane / (B * makespan), maxItlMs, kvBlockedSteps };
 }
+
+// What each bar of the ablation chart is. Wording differs by model size only where the runs did.
+// Checked against the run settings saved in mini-vllm's results/stage13.json, stage14.json and stage15.json.
+const ABLATIONS = {
+  s13: {
+    title: 'Stage 13', base: 'V1',
+    bars: (size) => ({
+      V0: 'Copied heads, eager. No graph and no levers.',
+      V1: 'Copied heads, graph. The Stage 12 engine, where this stage starts.',
+      V2: 'Shared heads, eager. Lever 1 without the graph.',
+      V3: 'Shared heads, graph. V1 plus lever 1.',
+      V4: 'Copied heads, graph, finer padding. V1 plus lever 2.',
+      V5: 'Copied heads, graph, eager fallback above 8 running requests. V1 plus lever 3.',
+      V6: size === '0.5B' ? 'V1 plus levers 1 and 2. Lever 3 was left off, because with shared heads the graph was never slower than eager here.'
+        : 'V1 plus all three levers, with the eager fallback above 16 running requests.',
+    }),
+    words: () => [
+      ['Eager or graph', 'Eager launches each GPU operation one by one. Graph records the whole step once (a CUDA graph) and replays it, which is quicker to launch but only works for fixed sizes, so smaller batches are padded up to the next size.'],
+      ['Lever 1, shared heads', 'Groups of query heads use the same cached keys and values. The old way copies them for every head. The code calls these "fold" and "expand".'],
+      ['Lever 2, finer padding', 'The fixed sizes go up by about a quarter each time instead of doubling, so less padding is processed.'],
+      ['Lever 3, eager fallback', 'Steps with many running requests go to the eager path, where the padded graph step had become slower.'],
+    ],
+    note: (ms, size) => size === '0.5B'
+      ? `Sharing heads did most of the work, but only together with the graph: V1 ${ms('V1')} to V3 ${ms('V3')}. Without the graph it changed almost nothing (V0 ${ms('V0')}, V2 ${ms('V2')}). V4 and V5 were run only on the 1.5B model.`
+      : `Sharing heads was the biggest single lever: V1 ${ms('V1')} to V3 ${ms('V3')}. Finer padding alone reached ${ms('V4')}, and the fallback alone (${ms('V5')}) only got back to plain eager (V0, ${ms('V0')}). All three together were fastest at ${ms('V6')}.`,
+  },
+  s14: {
+    title: 'Stage 14', base: 'B0',
+    bars: (size) => ({
+      B0: 'The Stage 12 engine. Gathers blocks, and copies the cached keys and values for every query head.',
+      K0: 'The best Stage 13 setup (V6). Still gathers blocks.',
+      K1: 'K0, but reads in place, with one GPU program per query head.',
+      K2: 'K0, but reads in place, with one GPU program for each group of query heads that share keys and values.',
+      K3: 'K2 with padded sizes that double, instead of finer padding.',
+      K4: 'K2 without the eager fallback, so every step uses the graph.',
+    }),
+    words: (size) => [
+      ['Gather', 'Copy a request\'s scattered cache blocks into one long array before attention reads them.'],
+      ['In place', 'A custom GPU program (a kernel) reads the blocks where they already are, with no copy.'],
+      ...(size === '0.5B' ? [] : [['Eager fallback', 'Steps with more than 16 running requests skip the recorded graph and launch operations one by one. K0 to K3 have it.']]),
+    ],
+    note: (ms, size) => size === '0.5B'
+      ? `Most of the gain was already there from Stage 13: B0 ${ms('B0')} to K0 ${ms('K0')}. Reading in place took it to ${ms('K1')}. K1, K2 and K3 are within 1 ms of each other and repeat runs differed by up to 5%, so their order means little. K4 was run only on the 1.5B model, since the 0.5B setup has no fallback to remove.`
+      : `Reading in place cut K0's ${ms('K0')} to ${ms('K1')} (K1). Dropping the fallback then gave the best result, K4 at ${ms('K4')}: once large batches were cheap in the graph, falling back to eager only slowed them down.`,
+  },
+  s15: {
+    title: 'Stage 15', base: 'B0',
+    bars: (size) => ({
+      B0: 'The Stage 12 engine. Gathers blocks, and copies the cached keys and values for every query head.',
+      S14: size === '0.5B' ? 'The Stage 14 in-place kernel with one GPU program per query head.' : 'The Stage 14 in-place kernel with one GPU program per group of query heads.',
+      F1: 'Always splits, with separate workers for each query head.',
+      F2: 'Always splits, with workers shared by each group of query heads.',
+      F3: 'Picks a kernel for each step by a fixed rule, from the number of requests and how long their caches are.',
+      F4: 'Picks like F3, but from a table of timings taken on this GPU.',
+    }),
+    words: () => [
+      ['Gather', 'Copy a request\'s scattered cache blocks into one long array before attention reads them.'],
+      ['Split', 'Share one request\'s cache blocks out between parallel workers, then combine their results. This is the idea behind Flash-Decoding, also called split-K.'],
+      ['Group of query heads', 'The query heads that use the same cached keys and values.'],
+      ['Kernel', 'The GPU program that computes attention. All bars except B0 read blocks in place.'],
+    ],
+    note: (ms, size) => size === '0.5B'
+      ? `The big drop, B0 ${ms('B0')} to S14 ${ms('S14')}, came from Stages 13 and 14. Stage 15 adds a smaller step, to ${ms('F4')} with the timed table (F4). F3 and F4 are too close to rank, because repeat runs differed by up to 3%.`
+      : `The big drop, B0 ${ms('B0')} to S14 ${ms('S14')}, came from Stages 13 and 14. Splitting took it to ${ms('F1')} (F1) and the timed table to ${ms('F4')} (F4). F1, F2 and F3 are too close to rank, because repeat runs differed by up to 3%.`,
+  },
+};
 
 
 (function () {
@@ -831,26 +915,16 @@ function drawModes() {
   bars($('vModes'), groups, { w: 500, h: 225, fmtV: (v) => fmt(v, 1), yTitle: 'median TPOT (ms)' });
 }
 function drawAbl() {
-  const rows = D[vAbl + '_ablation'].filter((r) => r.size === vSize);
-  const groups = rows.map((r) => ({
-    label: r.variant,
-    bars: [{ name: r.system, v: r.tpot_p50_ms, color: ['V6', 'K4', 'K1', 'F4'].includes(r.variant) ? 'var(--c-b)' : (r.variant === 'V1' || r.variant === 'B0' ? 'var(--c-a)' : 'var(--c-c)') }],
-  }));
-  bars($('vAbl'), groups, { w: 500, h: 220, fmtV: (v) => fmt(v, 0), yTitle: 'median TPOT at 8 req/s (ms)' });
-  if (vAbl === 's13') {
-    const v1 = rows.find((r) => r.variant === 'V1'), v3 = rows.find((r) => r.variant === 'V3'), v6 = rows.find((r) => r.variant === 'V6');
-    $('ablNote').innerHTML = v1 && v3 && v6
-      ? `<b>Stage 13 (${vSize}):</b> V1 expand+graph (<b>${fmt(v1.tpot_p50_ms, 0)} ms</b>) &rarr; V3 fold GQA (<b>${fmt(v3.tpot_p50_ms, 0)} ms</b>, moving 29% of attention bytes) &rarr; V6 all three levers (<b>${fmt(v6.tpot_p50_ms, 0)} ms</b>). Folding delivered the lion's share of the win.`
-      : '';
-  } else if (vAbl === 's15') {
-    const v = (k) => `<b>${fmt(rows.find((r) => r.variant === k).tpot_p50_ms, 0)} ms</b>`;
-    $('ablNote').innerHTML = `<b>Stage 15 (${vSize}):</b> B0 Stage 12 baseline (${v('B0')}) &rarr; S14 best Stage 14 kernel (${v('S14')}) &rarr; F4 tuned (${v('F4')}). F1 and F2 always use the kernels that split a row's blocks across parallel workers, F3 picks a kernel by a simple rule, and F4 picks from a table timed on this GPU.`;
-  } else {
-    const b0 = rows.find((r) => r.variant === 'B0'), k0 = rows.find((r) => r.variant === 'K0'), best = rows.reduce((a, r) => (r.tpot_p50_ms < a.tpot_p50_ms ? r : a), rows[0]);
-    $('ablNote').innerHTML = b0 && k0 && best
-      ? `<b>Stage 14 (${vSize}):</b> B0 Stage 12 baseline (<b>${fmt(b0.tpot_p50_ms, 0)} ms</b>) &rarr; K0 Stage 13 gather (<b>${fmt(k0.tpot_p50_ms, 0)} ms</b>) &rarr; <b>${best.variant}</b> in-place kernel (<b>${fmt(best.tpot_p50_ms, 0)} ms</b>). Once the in-place kernel made large batches cheap, Stage 13's eager fallback went from a help to a cost.`
-      : '';
-  }
+  const A = ABLATIONS[vAbl], what = A.bars(vSize), order = Object.keys(what);
+  const rows = D[vAbl + '_ablation'].filter((r) => r.size === vSize).sort((a, b) => order.indexOf(a.variant) - order.indexOf(b.variant));
+  const best = rows.reduce((a, r) => (r.tpot_p50_ms < a.tpot_p50_ms ? r : a));
+  const col = (r) => (r === best ? 'var(--c-b)' : r.variant === A.base ? 'var(--c-a)' : 'var(--c-c)');
+  bars($('vAbl'), rows.map((r) => ({ label: r.variant, bars: [{ name: `${r.variant}: ${what[r.variant]}`, v: r.tpot_p50_ms, color: col(r) }] })),
+    { w: 500, h: 220, fmtV: (v) => fmt(v, 0), yTitle: 'median TPOT at 8 req/s (ms)' });
+  $('ablKey').innerHTML = `<tr><th>bar</th><th class="l">what was run (${vSize})</th><th>ms</th></tr>` + rows.map((r) =>
+    `<tr><td><i style="background:${col(r)}"></i>${r.variant}</td><td class="l">${what[r.variant]}</td><td>${fmt(r.tpot_p50_ms, 0)}</td></tr>`).join('');
+  $('ablWords').innerHTML = A.words(vSize).map(([w, t]) => `<div><b>${w}:</b> ${t}</div>`).join('');
+  $('ablNote').innerHTML = `<b>${A.title} (${vSize}):</b> ` + A.note((k) => `<b>${fmt(rows.find((r) => r.variant === k).tpot_p50_ms, 0)} ms</b>`, vSize);
 }
 function drawSingle() {
   const sys = ['vLLM', 'engine graph (HTTP)', 'HF sequential'], names = { 'vLLM': 'vLLM', 'engine graph (HTTP)': 'mini-vllm', 'HF sequential': 'HF' };

@@ -87,7 +87,34 @@ for (const num_blocks of [192, 256, 384, 512]) assert(one(data.prefix_pool, { nu
 for (const num_blocks of [96, 128, 160, 224, 320]) for (const variant of ['E0', 'E1']) one(data.lazy_pool.full, { size: '1.5B', num_blocks, variant });
 for (const [k, n] of [['chunk', 4], ['prefix', 4], ['lazy', 3]]) assert.strictEqual(data.same_session[k].length, n);
 
-// 6. Built HTML sanity checks
+// 6. Every bar of the ablation chart is explained, and its closing sentence holds for the numbers shown
+for (const size of ['0.5B', '1.5B']) {
+  const ms = {};
+  for (const [stage, A] of Object.entries(sim.ABLATIONS)) {
+    const rows = data[stage + '_ablation'].filter((r) => r.size === size), t = (ms[stage] = {});
+    for (const r of rows) {
+      assert(A.bars(size)[r.variant], `${stage} ${r.variant} has no explanation`);
+      assert(!(r.variant in t), `${stage} ${r.variant} appears twice`);
+      t[r.variant] = r.tpot_p50_ms;
+    }
+    assert(A.base in t, `${stage} has no starting point for ${size}`);
+    A.note((k) => { assert(k in t, `${stage} note names ${k}, which is not shown for ${size}`); return String(t[k]); }, size);
+  }
+  const { s13: a, s14: b, s15: c } = ms, min = (t) => Object.keys(t).reduce((x, k) => (t[k] < t[x] ? k : x)), near = (x, y, tol) => Math.abs(x / y - 1) < tol;
+  assert.strictEqual(min(a), 'V6');
+  assert.strictEqual(min(c), 'F4');
+  assert(a.V3 < 0.6 * a.V1 && b.B0 > 2 * b.K0 && c.B0 > 3 * c.S14 && c.F1 < c.S14);
+  if (size === '0.5B') {
+    assert(!('V4' in a) && !('V5' in a) && !('K4' in b));
+    assert(near(a.V0, a.V2, 0.05) && Math.max(b.K1, b.K2, b.K3) - Math.min(b.K1, b.K2, b.K3) < 1 && near(c.F3, c.F4, 0.03));
+  } else {
+    assert(a.V3 < a.V4 && a.V3 < a.V5 && near(a.V5, a.V0, 0.03));
+    assert.strictEqual(min(b), 'K4');
+    assert(b.K1 < b.K0 && near(c.F1, c.F3, 0.03) && near(c.F1, c.F2, 0.03));
+  }
+}
+
+// 7. Built HTML sanity checks
 const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
 assert(!html.includes('/*__DATA__*/') && !html.includes('/*__SIM__*/'), 'unreplaced build placeholders');
 assert(!html.includes('chizkidd/minivllm'), 'stale chizkidd/minivllm repo reference in built HTML');
