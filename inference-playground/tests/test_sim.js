@@ -114,7 +114,31 @@ for (const size of ['0.5B', '1.5B']) {
   }
 }
 
-// 7. Built HTML sanity checks
+// 7. Scheduler lab: the simulator finishes, never overfills the pool, is repeatable, and each change moves the way the stages measured
+{
+  const run = (kind, rate, o, seed = 1) => sim.simSched(sim.makeSchedTrace(kind, rate, seed), { blocks: sim.SCHED_TRAFFIC[kind].blocks, slo: sim.SCHED_TRAFFIC[kind].slo, ...o });
+  const mean = (kind, rate, o, k) => [1, 2, 3, 4, 5].reduce((a, sd) => a + run(kind, rate, o, sd)[k], 0) / 5;
+  assert.deepStrictEqual(run('long', 3, { chunk: 256 }).gaps, run('long', 3, { chunk: 256 }).gaps, 'simSched must be repeatable');
+  for (const kind of ['long', 'shared', 'pool']) for (const o of [{}, { chunk: 256 }, { prefix: true }, { lazy: true }, { chunk: 64, prefix: true, lazy: true }]) for (const blocks of [96, 160, 1024]) {
+    const r = run(kind, 3, { ...o, blocks });
+    assert(r.mem.every((m) => m.written + m.reserved + m.cached <= blocks), `${kind} ${JSON.stringify(o)} ${blocks}: pool overfilled`);
+    if (kind !== 'long' || blocks >= 160) assert(r.done && !r.rejected, `${kind} ${JSON.stringify(o)} ${blocks}: not every request finished`);
+    else assert(r.rejected > 0, 'long prompts that cannot fit in 96 blocks must be turned away, not hang');
+  }
+  const m = (rows, want) => rows.find((r) => Object.keys(want).every((k) => r[k] === want[k]));
+  // Stage 16: pieces cut the tail pause and delay the first token; the simulator lands near the measurements it was read from
+  const whole = mean('long', 3, {}, 'stallP99'), c256 = mean('long', 3, { chunk: 256 }, 'stallP99');
+  assert(c256 < whole / 3 && mean('long', 3, { chunk: 256 }, 'ttftP50') > mean('long', 3, {}, 'ttftP50'));
+  for (const [c, got] of [[null, whole], [256, c256]]) { const x = m(data.chunk, { size: '1.5B', rate: 3, chunk_size: c }).stall_p99_ms; assert(Math.abs(got / x - 1) < 0.2, `Stage 16 pause ${c}: ${got} vs ${x}`); }
+  // Stage 17: a cached opening cuts the first token to under a tenth, as measured
+  const p0 = mean('shared', 4, {}, 'ttftP50'), p1 = mean('shared', 4, { prefix: true }, 'ttftP50');
+  assert(p1 < p0 / 10 && m(data.prefix, { size: '1.5B', rate: 4, variant: 'P1' }).ttft_p50_s < m(data.prefix, { size: '1.5B', rate: 4, variant: 'P0' }).ttft_p50_s / 10);
+  // Stage 18: in a 128-block pool, taking blocks as needed more than triples goodput and pauses some replies, as measured
+  const e0 = mean('pool', 1.5, {}, 'goodput'), e1 = mean('pool', 1.5, { lazy: true }, 'goodput'), me = (v) => m(data.lazy_pool.full, { num_blocks: 128, variant: v });
+  assert(e1 > 3 * e0 && me('E1').goodput_tok_s > 3 * me('E0').goodput_tok_s && mean('pool', 1.5, { lazy: true }, 'preempt') > 0 && me('E1').preemptions > 0);
+}
+
+// 8. Built HTML sanity checks
 const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
 assert(!html.includes('/*__DATA__*/') && !html.includes('/*__SIM__*/'), 'unreplaced build placeholders');
 assert(!html.includes('chizkidd/minivllm'), 'stale chizkidd/minivllm repo reference in built HTML');

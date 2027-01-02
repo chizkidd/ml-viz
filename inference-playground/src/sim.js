@@ -103,6 +103,124 @@ function summarize(items, B, makespan, maxItlMs, kvBlockedSteps) {
     laneUse: usefulLane / (B * makespan), laneHeld: heldLane / (B * makespan), maxItlMs, kvBlockedSteps };
 }
 
+// ---- Scheduler lab (Stages 16 to 18): one request stream through one engine step loop ----
+// Costs for Qwen2.5 1.5B on the T4, read off the Stage 16 runs: a prompt piece of n tokens costs about 0.167 ms per token with a
+// floor of 33 ms (the single-prompt overhead table), plus a little for every token already in the cache that the piece attends to;
+// a decode step costs about 19 ms plus 0.5 ms per running request (decode_p50 of 22 to 23 ms at a median batch of 6 to 7).
+const SCHED_COST = { pieceFloor: 33, piecePerTok: 0.167, piecePerCtx: 0.035, stepBase: 19, stepPerSeq: 0.5 };
+const pieceMs = (n, ctx) => Math.max(SCHED_COST.pieceFloor, SCHED_COST.piecePerTok * n) + SCHED_COST.piecePerCtx * n * ctx / 1000;
+const decodeMs = (n) => SCHED_COST.stepBase + SCHED_COST.stepPerSeq * n;
+
+// The three traffic patterns the stages measured (bench/workload.py in mini-vllm), with their request counts, rates, pools and targets.
+const SCHED_TRAFFIC = {
+  long: { n: 40, rate: 3, blocks: 1024, slo: { ttft: 4, tpot: 0.1 }, prompts: [64, 128, 256, 1024, 1536, 2048], short: [32, 64], long: [96, 160], pLong: 0.35 },
+  shared: { n: 40, rate: 4, blocks: 1024, slo: { ttft: 2, tpot: 0.1 }, prefix: 1024, nPrefix: 2, prompts: [32, 64, 128, 256], short: [32, 64], long: [96, 128], pLong: 0.25 },
+  pool: { n: 36, rate: 1.5, blocks: 128, slo: { ttft: 2, tpot: 0.1 }, prompts: [64, 96, 128], short: [48, 96], long: [256, 384], pLong: 0.5 },
+};
+
+function makeSchedTrace(kind, rate, seed = 1) {
+  const W = SCHED_TRAFFIC[kind], r = rng(seed * 7919 + 17), pick = (a) => a[Math.floor(r() * a.length)], within = ([a, b]) => a + Math.floor(r() * (b - a + 1));
+  let t = 0; const reqs = [];
+  for (let i = 0; i < W.n; i++) {
+    t += -Math.log(1 - r()) / rate;
+    const prefixId = W.prefix ? Math.floor(r() * W.nPrefix) : null, rest = pick(W.prompts);
+    reqs.push({ id: i, arrival: t, prompt: (W.prefix || 0) + rest, prefixId, prefixLen: W.prefix || 0, out: within(r() < W.pLong ? W.long : W.short) });
+  }
+  return reqs;
+}
+
+// One engine loop. opts: chunk (0 = whole prompts), prefix (share cached openings), lazy (take blocks as a reply grows, pause the newest
+// request when the pool runs out and recompute it later), blocks, slo. Whole prompts: every admitted request is read in the same step,
+// as in Stage 15. Pieces: one request reads at a time, one piece per step, as in Stage 16. Reserve: a request holds blocks for its whole
+// prompt and reply from the start, as before Stage 18.
+function simSched(reqs, opts) {
+  const BS = 16, maxSeqs = 32, pool = opts.blocks, chunk = opts.chunk > 0 ? opts.chunk : 0, slo = opts.slo;
+  const blocksFor = (tok) => Math.ceil(tok / BS);
+  const q = reqs.map((x) => ({ ...x, done: 0, gen: 0, own: 0, first: null, last: null, cached: 0, readLeft: 0, ctx: 0, held: null, pauses: 0 }));
+  const cache = new Map();      // prefixId -> { blocks, refs, used, ready }
+  let pausesAt = [], waiting = [], running = [], reading = [], t = 0, next = 0, free = pool, steps = [], mem = [], gaps = [], preempt = 0, redo = 0, work = 0;
+  const cacheBlocks = () => { let b = 0; for (const c of cache.values()) b += c.blocks; return b; };
+  const evict = (need) => { // free unused cached openings, oldest use first
+    const idle = [...cache.entries()].filter(([, c]) => c.refs === 0 && c.ready).sort((a, b) => a[1].used - b[1].used);
+    for (const [k, c] of idle) { if (free >= need) break; cache.delete(k); free += c.blocks; }
+    return free >= need;
+  };
+  const release = (x) => {
+    free += x.own; x.own = 0;
+    if (x.held !== null) { const c = cache.get(x.held); if (c) { c.refs--; c.used = t; } x.held = null; }
+  };
+  const admit = (x) => { // decide what is cached and how many blocks to take now
+    let cached = 0, c = null;
+    if (opts.prefix && x.prefixId !== null && x.gen === 0) { c = cache.get(x.prefixId) || null; if (c && c.ready) { cached = blocksFor(x.prefixLen) * BS; c.refs++; } else c = null; }
+    const total = x.prompt + x.gen, need = opts.lazy ? blocksFor(total + 1) - cached / BS : blocksFor(total + (x.out - x.gen)) - cached / BS;
+    if (running.length + reading.length >= maxSeqs || (free < need && !evict(need))) { if (c) c.refs--; return false; }
+    free -= need; x.own = need; x.cached = cached; x.ctx = cached; x.readLeft = total - cached;
+    if (c) { c.used = t; x.held = x.prefixId; }
+    return true;
+  };
+  const finishRead = (x) => {
+    if (opts.prefix && x.prefixId !== null && x.held === null && !cache.has(x.prefixId)) { // this request's opening becomes a shared cached opening
+      const b = blocksFor(x.prefixLen); cache.set(x.prefixId, { blocks: b, refs: 1, used: t, ready: true }); x.own -= b; x.held = x.prefixId;
+    }
+    if (x.gen === 0) { x.gen = 1; x.first = t; x.last = t; } // reading a prompt also gives the first token; a resumed reply keeps waiting for its next one
+    running.push(x);
+  };
+  let guard = 0;
+  while ((next < q.length || waiting.length || running.length || reading.length) && guard++ < 200000) {
+    while (next < q.length && q[next].arrival <= t) waiting.push(q[next++]);
+    if (!waiting.length && !running.length && !reading.length) { t = q[next].arrival; continue; }
+    let pf = 0;
+    if (chunk) {
+      if (!reading.length && waiting.length && admit(waiting[0])) reading.push(waiting.shift());
+      const x = reading[0];
+      if (x) { const n = Math.min(chunk, x.readLeft); pf = pieceMs(n, x.ctx); x.readLeft -= n; x.ctx += n; work += n; if (!x.readLeft) { reading.shift(); t += pf / 1000; finishRead(x); t -= pf / 1000; } }
+    } else {
+      const now = [];
+      while (waiting.length && admit(waiting[0])) now.push(waiting.shift());
+      for (const x of now) { pf += pieceMs(x.readLeft, x.ctx); work += x.readLeft; x.ctx += x.readLeft; x.readLeft = 0; }
+      t += pf / 1000; now.forEach(finishRead); t -= pf / 1000;
+    }
+    t += pf / 1000;
+    if (pf) steps.push({ t, ms: pf, kind: 'read' });
+    if (!pf && !running.length && !reading.length && waiting.length && (next >= q.length || q[next].arrival > t)) { // nothing can run: the head can never fit
+      const x = waiting.shift(); x.rejected = true; x.first = Infinity; x.done = t; continue;
+    }
+    // a decode step for every request that already has a token; new blocks first if memory is taken as needed
+    const dec = running.filter((x) => x.last < t || pf === 0);
+    if (opts.lazy) {
+      for (const x of [...dec]) {
+        if (!running.includes(x)) continue;
+        if ((x.prompt + x.gen) % BS !== 0) continue;
+        while (free < 1 && !evict(1)) { // pause the newest running request and give its blocks back
+          const v = running.reduce((a, b) => (b.arrival > a.arrival ? b : a));
+          running.splice(running.indexOf(v), 1); release(v); v.pauses++; preempt++; pausesAt.push(t); redo += v.prompt + v.gen; waiting.unshift(v);
+          if (v === x) break;
+        }
+        if (running.includes(x)) { free--; x.own++; }
+      }
+    }
+    const go = dec.filter((x) => running.includes(x));
+    if (go.length) {
+      const ms = decodeMs(go.length); t += ms / 1000; steps.push({ t, ms, kind: 'decode' });
+      for (const x of go) {
+        gaps.push(t - x.last); x.last = t; x.gen++;
+        if (x.gen >= x.out) { x.done = t; running.splice(running.indexOf(x), 1); release(x); }
+      }
+    }
+    let inCache = 0, idle = 0;
+    for (const c of cache.values()) (c.refs ? (inCache += c.blocks) : (idle += c.blocks));
+    const live = [...running, ...reading], written = live.reduce((a, x) => a + Math.min(x.own, Math.max(0, blocksFor(x.prompt + x.gen) - x.cached / BS)), 0);
+    mem.push({ t, written: written + inCache, reserved: live.reduce((a, x) => a + x.own, 0) - written, cached: idle, running: running.length, waiting: waiting.length });
+  }
+  const start = q[0].arrival, end = Math.max(...q.map((x) => x.done)), P = (a, p) => pct(a, p);
+  const ttft = q.map((x) => x.first - x.arrival), tpot = q.map((x) => (x.rejected ? Infinity : x.out > 1 ? (x.done - x.first) / (x.out - 1) : 0));
+  const ok = q.map((x, i) => ttft[i] <= slo.ttft && tpot[i] <= slo.tpot);
+  const good = q.reduce((a, x, i) => a + (ok[i] ? x.out : 0), 0);
+  return { steps, mem, pool, gaps, pausesAt, rejected: q.filter((x) => x.rejected).length, ttftP50: P(ttft, 0.5), tpotP50: P(tpot, 0.5), stallP99: P(gaps, 0.99) * 1000, stallMax: Math.max(...gaps) * 1000,
+    goodput: good / (end - start), slo: ok.filter(Boolean).length / q.length, preempt, redoShare: redo / Math.max(1, work + redo),
+    batchMax: Math.max(0, ...mem.map((m) => m.running)), span: end - start, done: q.every((x) => x.done > 0 && !x.rejected) };
+}
+
 // What each bar of the ablation chart is. Wording differs by model size only where the runs did.
 // Checked against the run settings saved in mini-vllm's results/stage13.json, stage14.json and stage15.json.
 const ABLATIONS = {
@@ -169,4 +287,4 @@ const ABLATIONS = {
   },
 };
 
-if (typeof module !== 'undefined') module.exports = { CAL, stepMs, prefillMs, rng, makeTrace, simStatic, simContinuous, ABLATIONS };
+if (typeof module !== 'undefined') module.exports = { CAL, stepMs, prefillMs, rng, makeTrace, simStatic, simContinuous, ABLATIONS, SCHED_COST, SCHED_TRAFFIC, makeSchedTrace, simSched };
