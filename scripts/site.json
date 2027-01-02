@@ -23,9 +23,9 @@
   "pages": {
     "inference-playground": { "title": "Inference Playground",
       "preview": ["p3", "#rChart", "How many requests can one GPU serve, and what stops it?"],
-      "Data": "Stages 1 to 5, 12 to 14 and the vLLM comparison in {mini-vllm@f72ebfa:results}, 31 October 2026.",
+      "Data": "Stages 1 to 5, 12 to 18 and the vLLM comparisons in {mini-vllm@9303149:results}, 31 December 2026.",
       "Hardware": "One Tesla T4.",
-      "Runs": "Most serving tests send 64 requests, once per setting, so small gaps may be noise. Single-request times come from 6 runs.",
+      "Runs": "Most serving tests send 64 requests (36 or 40 in Stages 16 to 18), once per setting, so small gaps may be noise. Single-request times come from 6 runs.",
       "Check": "{script:extract_data.py} on that commit gives this page's data exactly. {tests:tests/test_sim.js}" },
     "speculative-decoding": { "title": "Speculative Decoding & Int8",
       "preview": ["p3", "#mMultChart", "Two speedups that do not multiply, measured on a Tesla T4"],

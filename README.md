@@ -4,7 +4,7 @@ Interactive explainers for ML, RL, optimization, architectures, speech, and LLM 
 
 | Folder | What it is | Status |
 |---|---|---|
-| `inference-playground/` | Continuous batching (prefill budgets, KV admission caps, closed + open loop), paged KV cache + measured pool breakdown, decode roofline + KV crossover + A100/H100 predictions, and Stage 12 &rarr; 13 &rarr; 14 vs vLLM with Graph-in-Batch paradox &amp; ablations. Real Tesla T4 numbers from [mini-vllm](https://github.com/chizkidd/mini-vllm). | ready |
+| `inference-playground/` | Continuous batching (prefill budgets, KV admission caps, closed + open loop), paged KV cache + measured pool breakdown, decode roofline + KV crossover + A100/H100 predictions, Stages 12 to 15 vs vLLM with Graph-in-Batch paradox &amp; ablations, and chunked prefill, prefix caching and preemption (Stages 16 to 18). Real Tesla T4 numbers from [mini-vllm](https://github.com/chizkidd/mini-vllm). | ready |
 | `speculative-decoding/` | Token-by-token draft/verify/rollback, the exact speedup law `E[tokens]/(k·c + v)`, and real T4 measurements from [mini-vllm](https://github.com/chizkidd/mini-vllm) Stages 6–11 showing why int8 and speculation fail to multiply. | ready |
 | `flashattention-tiling/` | Tile-by-tile FlashAttention with online softmax, verified against naive attention in the browser. Single file. | ready |
 | `diffusion-sampling/` | DDPM vs DDIM from the same noise with an exact 2D noise predictor, step count and spacing, the noise schedule, classifier-free guidance, FID/IS measured on a CIFAR-10 model from [ddpm-ddim](https://github.com/chizkidd/ddpm-ddim), and an SDE tab (VP, sub-VP and VE noise, random vs ODE sampling, a trained sub-VP model) from [score-sde](https://github.com/chizkidd/score-sde). | ready |

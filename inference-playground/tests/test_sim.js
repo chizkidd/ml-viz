@@ -44,11 +44,12 @@ for (const B of [4, 8, 16, 32]) {
   assert(cm.goodput / sm.goodput > 1.5, `B=${B}: expected continuous speedup > 1.5x`);
 }
 
-// 4. data.json completeness checks (including Stages 12, 13, 14)
+// 4. data.json completeness checks (including Stages 12 to 18)
 for (const key of [
   'roofline', 'kv_crossover', 'batch_scaling', 'closed', 'load', 'prefill_budget',
   'mem', 'kv_breakdown', 'block_size', 'block_size_ref', 'vllm_load',
-  's12_modes', 's13_http', 's13_ablation', 's14_http', 's14_ablation',
+  's12_modes', 's13_http', 's13_ablation', 's14_http', 's14_ablation', 's15_http', 's15_ablation',
+  'chunk', 'prefix', 'prefix_pool', 'lazy_pool', 'same_session',
   'latency', 'capacity', 'slo',
 ]) {
   assert(data[key] != null, `missing data.json key: ${key}`);
@@ -58,7 +59,35 @@ assert(data.s13_http.find((r) => r.size === '1.5B' && r.rate === 8).tpot_p50_ms 
 assert(data.s14_http.find((r) => r.size === '1.5B' && r.rate === 8).tpot_p50_ms < 50);
 assert(data.s12_modes.find((r) => r.size === '1.5B' && r.mode === 'graph').tpot_vs_eager > 2.0);
 
-// 5. Built HTML sanity checks
+// 5. Stages 15 to 18: every setting the page can pick exists, and what its text says holds for each one
+const one = (rows, want) => {
+  const hit = rows.filter((r) => Object.keys(want).every((k) => r[k] === want[k]));
+  assert.strictEqual(hit.length, 1, `expected one row for ${JSON.stringify(want)}, got ${hit.length}`);
+  for (const [k, v] of Object.entries(hit[0])) assert(v !== undefined && (v !== null || k === 'chunk_size'), `${k} is empty for ${JSON.stringify(want)}`);
+  return hit[0];
+};
+for (const size of ['0.5B', '1.5B']) {
+  for (const rate of [1, 2, 4, 8]) assert(one(data.s15_http, { size, rate }).tpot_p50_ms < one(data.s14_http, { size, rate }).tpot_p50_ms);
+  for (const variant of ['B0', 'S14', 'F1', 'F2', 'F3', 'F4']) one(data.s15_ablation, { size, variant });
+  for (const rate of [0.5, 1, 2, 3]) {
+    const [whole] = [null, 512, 256, 128, 64].map((chunk_size) => one(data.chunk, { size, rate, chunk_size }));
+    const c = one(data.chunk, { size, rate, chunk_size: size === '1.5B' ? 256 : 512 });
+    assert(c.stall_max_ms < whole.stall_max_ms && c.ttft_p50_s > whole.ttft_p50_s && c.slo_attainment === 1, `chunk note, ${size} at ${rate}`);
+  }
+  for (const rate of [1, 2, 4]) {
+    const [a, b, c] = ['P0', 'P1', 'P2'].map((variant) => one(data.prefix, { size, rate, variant }));
+    assert(b.ttft_p50_s < a.ttft_p50_s && c.stall_max_ms < b.stall_max_ms, `prefix note, ${size} at ${rate}`);
+  }
+  for (const num_blocks of [96, 160, 256]) {
+    const [a, b] = ['E0', 'E1'].map((variant) => one(data.lazy_pool.early, { size, num_blocks, variant }));
+    assert(b.goodput_tok_s > a.goodput_tok_s && b.batch_max > a.batch_max, `lazy note, ${size} at ${num_blocks}`);
+  }
+}
+for (const num_blocks of [192, 256, 384, 512]) assert(one(data.prefix_pool, { num_blocks, variant: 'P1' }).goodput_tok_s > one(data.prefix_pool, { num_blocks, variant: 'P0' }).goodput_tok_s);
+for (const num_blocks of [96, 128, 160, 224, 320]) for (const variant of ['E0', 'E1']) one(data.lazy_pool.full, { size: '1.5B', num_blocks, variant });
+for (const [k, n] of [['chunk', 4], ['prefix', 4], ['lazy', 3]]) assert.strictEqual(data.same_session[k].length, n);
+
+// 6. Built HTML sanity checks
 const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
 assert(!html.includes('/*__DATA__*/') && !html.includes('/*__SIM__*/'), 'unreplaced build placeholders');
 assert(!html.includes('chizkidd/minivllm'), 'stale chizkidd/minivllm repo reference in built HTML');

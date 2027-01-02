@@ -19,8 +19,16 @@ def pick(rows, keys, nd=4):
         out.append(o)
     return out
 
+def first_pass(rows):
+    """Drop the repeated baseline runs, which the engine repo uses only to check for drift."""
+    return [r for r in rows if not r.get("tag")]
+
+def ms(rows):
+    """Stages 15 to 18 store some times only in seconds; give every row the same millisecond fields."""
+    return [{**r, **{f"{k}_ms": r[f"{k}_s"] * 1000 for k in ("tpot_p50", "stall_p99", "stall_max") if f"{k}_s" in r}} for r in rows]
+
 def main(d):
-    s12, s3, s4, s5, s12e, s13, s14, vc = (
+    s12, s3, s4, s5, s12e, s13, s14, s15, s16, s17, s18, vc = (
         load(d, n)
         for n in (
             "stage1_2.json",
@@ -30,6 +38,10 @@ def main(d):
             "stage12.json",
             "stage13.json",
             "stage14.json",
+            "stage15.json",
+            "stage16.json",
+            "stage17.json",
+            "stage18.json",
             "vllm_compare.json",
         )
     )
@@ -85,6 +97,25 @@ def main(d):
         "s13_ablation": pick(s13_abl, ("size", "variant", "system", "tpot_p50_ms", "goodput_tok_s", "slo_attainment")),
         "s14_http": pick(s14["http"]["rows"], ("size", "rate", "tpot_p50_ms", "ttft_p50_s", "goodput_tok_s", "slo_attainment")),
         "s14_ablation": pick(s14_abl, ("size", "variant", "system", "tpot_p50_ms", "goodput_tok_s", "slo_attainment")),
+        "s15_http": pick(ms(s15["http"]["rows"]), ("size", "rate", "tpot_p50_ms", "ttft_p50_s", "goodput_tok_s", "slo_attainment")),
+        "s15_ablation": pick(ms([r for r in first_pass(s15["load"]) if r["rate"] == 8]),
+                             ("size", "variant", "system", "tpot_p50_ms", "goodput_tok_s", "slo_attainment")),
+        "chunk": pick(ms(first_pass(s16["long_load"])), ("size", "rate", "chunk_size", "stall_p99_ms", "stall_max_ms", "tpot_p50_ms", "ttft_p50_s",
+                                                        "goodput_tok_s", "slo_attainment")),
+        "prefix": pick(ms(first_pass(s17["shared_load"])), ("size", "rate", "variant", "ttft_p50_s", "tpot_p50_ms", "stall_max_ms", "goodput_tok_s",
+                                                           "slo_attainment", "prefix_hit_rate")),
+        "prefix_pool": pick(s17["kv_budget"], ("num_blocks", "variant", "goodput_tok_s", "slo_attainment", "ttft_p50_s", "evictions")),
+        "lazy_pool": {
+            "full": pick(ms([r for r in s18["kv_budget"] if r["variant"] != "E2"]), ("size", "num_blocks", "variant", "goodput_tok_s", "slo_attainment",
+                         "ttft_p50_s", "stall_max_ms", "preemptions", "recompute_share", "batch_max")),
+            "early": pick(ms(s18["overbook"]), ("size", "num_blocks", "variant", "goodput_tok_s", "slo_attainment", "ttft_p50_s", "stall_max_ms",
+                          "preemptions", "recompute_share", "batch_max", "mean_out_tokens")),
+        },
+        "same_session": {
+            k: pick(ms([r for r in s["vllm_session"]["load"] if r["size"] == "1.5B" and r["rate"] == top]),
+                    ("variant", "rate", "ttft_p50_s", "tpot_p50_ms", "stall_p99_ms", "goodput_tok_s", "slo_attainment"))
+            for k, s, top in (("chunk", s16, 3), ("prefix", s17, 4), ("lazy", s18, 1.5))
+        },
         "latency": pick(vc["latency"], ("size", "workload", "system", "tpot_ms", "ttft_ms", "speedup_vs_hf")),
         "capacity": vc["capacity"],
         "slo": vc["config"]["slo"],
