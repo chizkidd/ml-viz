@@ -1,0 +1,333 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Is This Difference Real?</title>
+<meta name="description" content="When one result beats another, how much of the gap is luck? Redraw a test set, rerun a serving test, and work out how many runs it takes to tell, with real numbers from an image model and a serving engine.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Is This Difference Real? — ml-viz">
+<meta property="og:description" content="Luck in the test set, luck in the run, and how many repeats it takes to tell a real gap from noise.">
+<meta property="og:url" content="https://chizkidd.github.io/ml-viz/difference-real/">
+<!--share:start-->
+<meta property="og:image" content="https://chizkidd.github.io/ml-viz/shared/previews/difference-real.png?v=bbbab65e">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Is This Difference Real?: Which gaps in an ablation are bigger than the noise?">
+<meta name="twitter:card" content="summary_large_image">
+<!--share:end-->
+<!--__THEME__-->
+<style>
+  #abl text.name { font-size: var(--t-xs); }
+  .checks li + li { margin-top: var(--s-2); }
+</style>
+<!--__UI__-->
+</head>
+<body>
+<div class="wrap">
+  <div class="topbar">
+    <a href="../">&larr; ml-viz</a>
+    <span class="sp"></span>
+    <button class="btn" id="themeBtn" type="button" aria-label="Toggle dark mode">Theme</button>
+  </div>
+  <h1>Is This Difference Real?</h1>
+  <p class="lede">One model scores 93.5%, another 92.8%. A new kernel is 2% faster. Part of every gap like this is luck: which examples landed in the test set, and what else the machine was doing during the run. This page measures both kinds of luck on real results from this site, then works out how many runs it takes to tell a real gap from noise.</p>
+
+  <div class="tabs" role="tablist" id="tabs">
+    <button class="tab" role="tab" aria-selected="true" data-p="p1">1. Which test images</button>
+    <button class="tab" role="tab" aria-selected="false" data-p="p2">2. Which run</button>
+    <button class="tab" role="tab" aria-selected="false" data-p="p3">3. How many runs</button>
+  </div>
+
+  <section class="panel" id="p1">
+    <div class="card">
+      <h2>Draw the test set again <span class="badge measured">measured</span> <span class="badge simulated">computed live</span></h2>
+      <div class="small">On the <a href="../masked-autoencoder/">masked autoencoder</a> page, the model pretrained by filling in gaps scored <b id="tA"></b> on CIFAR-10's 10,000 test images, and the same model trained from scratch scored <b id="tB"></b>. Suppose those really are the two models' accuracies. How different would the gap look on a different 10,000 images? Each dot below is one made-up test set, scored by both models.</div>
+      <div class="controls">
+        <div class="ctl"><label for="tN">Test images <b id="tNv" class="mono"></b></label><input type="range" id="tN" min="0" max="7" step="1" value="4"></div>
+        <div class="ctl"><label for="tD">Images where only one model is right <b id="tDv" class="mono"></b></label><input type="range" id="tD" min="1" max="13" step="1" value="13"></div>
+        <div class="ctl"><label>&nbsp;</label><button class="btn" id="tNew" type="button">New test sets</button></div>
+      </div>
+      <svg class="chart" id="tChart" role="img" aria-label="The gap between the two models on 400 made-up test sets"></svg>
+      <div class="legend"><span><i style="background:var(--c-a)"></i>one test set: the pretrained model ahead</span><span><i style="background:var(--bad)"></i>one test set: scratch ahead, or a tie</span><span><i style="background:var(--surface-2);outline:1px solid var(--muted)"></i>where 95% of test sets land</span></div>
+      <div class="grid kpis" id="tKpi"></div>
+      <div class="callout" id="tNote"></div>
+    </div>
+    <div class="card">
+      <h2>Why "only one model is right" matters</h2>
+      <div class="small">The usual error bar for a gap in accuracy treats the two models' mistakes as unrelated, as if each picked its wrong images at random. Then they would disagree on <b id="tInd"></b> of images. Two models trained on the same pictures tend to miss the same hard ones, so they disagree less. Only the images they disagree on can move the gap, so fewer of those means a steadier gap, but only if both are scored on the same images and someone counts the disagreements. These runs did not save an answer per image, so that share is unknown here; the slider shows what it would be worth.</div>
+      <table class="t" id="tTable"></table>
+      <div class="callout">This only covers the luck of the test set. Each recipe was also trained once, with one random seed. A second run of either could move by about as much again, and no number on this page can say how much without those runs.</div>
+    </div>
+    <div class="card">
+      <h2>When there are too few examples to ask</h2>
+      <div class="small">With 10,000 test images, the error bar is a fraction of a point. The <a href="../igbo-tone-loss/#checks">Igbo tone-loss study</a> has 21 recordings, and only a few of them have tone marks the model could have got right. With so few, an error bar is mostly a guess about the guess, so the study's own plan gives none when fewer than 10 recordings carry the signal. Say how few examples there are and show each one, instead of giving a range.</div>
+    </div>
+  </section>
+
+  <section class="panel" id="p2" hidden>
+    <div class="card">
+      <h2>The same test, run twice in one session <span class="badge measured">measured</span></h2>
+      <div class="small">In Stages 13 to 15 of <a href="https://github.com/chizkidd/mini-vllm" target="_blank" rel="noopener">mini-vllm</a>, every session ran its baseline a second time at the end, on the same GPU, with the same 64 requests. Nothing changed between the two runs, so any gap between them is noise. Each dot is one pair: two model sizes at four arrival rates.</div>
+      <div class="controls">
+        <div class="ctl"><label>Measure</label><div class="seg" id="rMetric"><button data-v="tpot" aria-pressed="true" type="button">time per token</button><button data-v="goodput" aria-pressed="false" type="button">goodput</button></div></div>
+      </div>
+      <svg class="chart" id="rChart" role="img" aria-label="How far the second run landed from the first, for each session"></svg>
+      <div class="grid kpis" id="rKpi"></div>
+      <div class="callout" id="rNote"></div>
+    </div>
+    <div class="card">
+      <h2>The same settings, on different days <span class="badge measured">measured</span></h2>
+      <div class="small">Stage 13's "expand, graph", Stage 14's baseline and Stage 15's baseline use the same engine settings and the same requests, in three separate sessions. Between sessions, other things changed too: the code around it, which machine the cloud ran it on (always a Tesla T4, not always the same one), and for Stage 15 newer library versions.</div>
+      <div class="controls">
+        <div class="ctl"><label>Model</label><div class="seg" id="sSize"><button data-v="0.5B" aria-pressed="false" type="button">0.5B</button><button data-v="1.5B" aria-pressed="true" type="button">1.5B</button></div></div>
+      </div>
+      <svg class="chart" id="sChart" role="img" aria-label="Median time per token of the same baseline in three sessions"></svg>
+      <div class="legend" id="sLegend"></div>
+      <table class="t" id="sTable"></table>
+      <div class="callout" id="sNote"></div>
+    </div>
+    <div class="card">
+      <h2>Which gaps in an ablation are real? <span class="badge measured">measured</span></h2>
+      <div class="small">Each setting below was run once, in one session. A gap between two of them is only worth reading if it is bigger than the largest gap the baseline showed against itself in that session, drawn here as a grey band around each bar. Settings inside one shaded box cannot be told apart from these runs.</div>
+      <div class="controls">
+        <div class="ctl"><label>Stage</label><div class="seg" id="aStage"><button data-v="13" aria-pressed="false" type="button">13</button><button data-v="14" aria-pressed="false" type="button">14</button><button data-v="15" aria-pressed="true" type="button">15</button></div></div>
+        <div class="ctl"><label>Model</label><div class="seg" id="aSize"><button data-v="0.5B" aria-pressed="false" type="button">0.5B</button><button data-v="1.5B" aria-pressed="true" type="button">1.5B</button></div></div>
+        <div class="ctl"><label>Requests per second</label><div class="seg" id="aRate"><button data-v="1" aria-pressed="false" type="button">1</button><button data-v="2" aria-pressed="false" type="button">2</button><button data-v="4" aria-pressed="true" type="button">4</button><button data-v="8" aria-pressed="false" type="button">8</button></div></div>
+      </div>
+      <svg class="chart" id="abl" role="img" aria-label="Median time per token of each setting, with the session's repeat band"></svg>
+      <div class="callout" id="aNote"></div>
+    </div>
+  </section>
+
+  <section class="panel" id="p3" hidden>
+    <div class="card">
+      <h2>Runs needed to see a gap <span class="badge simulated">computed live</span></h2>
+      <div class="small">How many runs of each setting does it take? It depends on two numbers: how much one run wobbles, and the smallest gap you care about. The answer below is the usual rule: enough runs that a real gap that size is found 80% of the time, while a gap that is not there is claimed only 5% of the time.</div>
+      <div class="controls">
+        <div class="ctl"><label for="nCv">One run wobbles by <b id="nCvv" class="mono"></b></label><input type="range" id="nCv" min="1" max="40" step="1" value="8"></div>
+        <div class="ctl"><label for="nGap">Smallest gap that matters <b id="nGapv" class="mono"></b></label><input type="range" id="nGap" min="1" max="40" step="1" value="4"></div>
+      </div>
+      <div class="small" id="nPreset"></div>
+      <svg class="chart" id="nChart" role="img" aria-label="Runs of each setting needed, for each size of gap"></svg>
+      <div class="grid kpis" id="nKpi"></div>
+    </div>
+    <div class="card">
+      <h2>Run the whole comparison 200 times <span class="badge simulated">computed live</span></h2>
+      <div class="small">B is truly faster by the gap above, and each run wobbles by the amount above. Each dot is one whole comparison: some runs of A, the same number of B, and a verdict from the spread those runs show. Green dots got it right, red ones picked the wrong winner, and grey ones could not tell.</div>
+      <div class="controls">
+        <div class="ctl"><label for="eN">Runs of each <b id="eNv" class="mono"></b></label><input type="range" id="eN" min="1" max="30" step="1" value="3"></div>
+        <div class="ctl"><label>&nbsp;</label><button class="btn" id="eNew" type="button">Run them again</button></div>
+      </div>
+      <svg class="chart" id="eChart" role="img" aria-label="The measured gap in 200 repeated comparisons"></svg>
+      <div class="grid kpis" id="eKpi"></div>
+      <div class="callout" id="eNote"></div>
+    </div>
+    <div class="card">
+      <h2>Before you believe a gap</h2>
+      <ol class="checks">
+        <li><b>Compare inside one session.</b> Run the settings you compare back to back, and mix the order (A, B, A, B) so a slow spell does not land on one of them.</li>
+        <li><b>Run the baseline again at the end.</b> The gap between its two runs is your ruler for that session. A smaller gap between two settings is a tie.</li>
+        <li><b>Score both models on the same examples, and count where they disagree.</b> That gives a much tighter error bar than treating the two scores as unrelated.</li>
+        <li><b>Say how many runs, seeds and examples there were.</b> "One run each" is a fair thing to write. A best-of-five with no spread is not.</li>
+        <li><b>Give no error bar when there are only a handful of examples.</b> Show the examples instead.</li>
+        <li><b>Do not compare numbers from different sessions.</b> Rerun the old setting beside the new one.</li>
+      </ol>
+    </div>
+  </section>
+
+<!--site:start-->
+  <nav class="next" aria-label="Learning path"><span class="where">Path: <b>Reading results</b>, 1 of 1</span> <a href="../#paths">More paths</a></nav>
+  <section class="src" aria-labelledby="srcH">
+    <h2 id="srcH">Where this came from</h2>
+    <dl>
+      <dt>Data</dt><dd>Serving runs from Stages 13 to 15 in <a href="https://github.com/chizkidd/mini-vllm/tree/9303149/results" target="_blank" rel="noopener">mini-vllm at <span class="mono">9303149</span></a>, 31 December 2026. Image accuracies from <a href="https://github.com/chizkidd/masked-autoencoder/tree/15e52e0/results" target="_blank" rel="noopener">masked-autoencoder at <span class="mono">15e52e0</span></a>, 26 December 2026. The redrawn test sets and repeated comparisons are computed in your browser.</dd>
+      <dt>Hardware</dt><dd>Serving: one Tesla T4. Images: one L4 GPU per training run.</dd>
+      <dt>Runs</dt><dd>Each serving session ran its baseline twice, giving eight repeat pairs per session; every other setting ran once. Each image recipe was trained once.</dd>
+      <dt>Check</dt><dd><a href="https://github.com/chizkidd/ml-viz/blob/main/difference-real/extract_data.py" target="_blank" rel="noopener">The extraction script</a> on those commits gives this page's data exactly. <a href="https://github.com/chizkidd/ml-viz/blob/main/difference-real/tests/test_diff.js" target="_blank" rel="noopener">See the tests.</a></dd>
+    </dl>
+  </section>
+<!--site:end-->
+  <footer class="site">Accuracies from <a href="https://github.com/chizkidd/masked-autoencoder" target="_blank" rel="noopener">chizkidd/masked-autoencoder</a>, serving runs from <a href="https://github.com/chizkidd/mini-vllm" target="_blank" rel="noopener">chizkidd/mini-vllm</a>. The test-set and repeat simulations run in your browser.</footer>
+</div>
+<script>
+/*__SIM__*/
+</script>
+<script>
+const D = /*__DATA__*/;
+(function () {
+'use strict';
+const $ = (id) => document.getElementById(id);
+const { fmt, kpi, seg, niceTicks, scale } = window.mlCharts;
+const keep = (id, get, set) => window.mlViz && window.mlViz.keep && window.mlViz.keep(id, get, set);
+const pts = (x, d = 2) => (x >= 0 ? '' : '&minus;') + fmt(Math.abs(100 * x), d) + ' pts';
+const pct = (x, d = 1) => fmt(100 * x, d) + '%';
+const W = (svg) => (svg.clientWidth && svg.clientWidth < 600 ? Math.max(320, Math.round(svg.clientWidth)) : 900);   // phones: draw at the real width so labels stay 12px
+const table = (id, head, rows) => { $(id).innerHTML = `<thead><tr>${head.map((h) => `<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.map((r) => `<tr>${r.map((c) => `<td>${c}</td>`).join('')}</tr>`).join('')}</tbody>`; };
+if (window.mlViz) window.mlViz.initTheme('themeBtn');
+
+/* ---------- 1. which test images ---------- */
+const A = D.mae.finetune, B = D.mae.scratch, GAP = A - B, DIND = DR.independentDisagree(A, B);
+const SIZES = [500, 1000, 2000, 5000, 10000, 20000, 50000, 100000], K = 400;
+let tSeed = 1;
+const tDis = () => (+$('tD').value === 13 ? DIND : +$('tD').value / 100);
+function drawT() {
+  const n = SIZES[+$('tN').value], d = tDis(), svg = $('tChart'), w = W(svg), h = 250, m = { l: 14, r: 14, t: 18, b: 44 };
+  $('tNv').textContent = fmt(n, 0); $('tDv').textContent = +$('tD').value === 13 ? pct(d) + ' (unrelated)' : pct(d, 0);
+  const xs = DR.redraw(A, B, d, n, K, tSeed), lo = DR.quantile(xs, 0.025), hi = DR.quantile(xs, 0.975), se = DR.pairedSE(GAP, d, n);
+  const span = Math.max(0.006, 1.1 * Math.max(...xs.map((x) => Math.abs(x - GAP)))), x0 = Math.min(-0.001, GAP - span), x = scale(x0, GAP + span, m.l, w - m.r), ticks = niceTicks(x0, GAP + span, w < 600 ? 4 : 8);   // zero always shows
+  // stack dots in columns, like a histogram drawn with one dot per test set
+  const cols = Math.floor((w - m.l - m.r) / 7), heights = new Array(cols + 1).fill(0), base = h - m.b - 4;
+  xs.forEach((v) => heights[Math.round((x(v) - m.l) / 7)]++); const dy = Math.min(5, (base - m.t - 14) / Math.max(...heights)); heights.fill(0);
+  let body = `<rect x="${x(lo)}" y="${m.t}" width="${x(hi) - x(lo)}" height="${base - m.t + 4}" fill="var(--surface-2)" stroke="var(--muted)" stroke-dasharray="3 3"/>`;
+  xs.forEach((v) => { const c = Math.round((x(v) - m.l) / 7), k = heights[c]++; body += `<circle cx="${m.l + c * 7}" cy="${base - k * dy}" r="${Math.min(2.6, Math.max(1.4, dy / 2))}" fill="${v > 0 ? 'var(--c-a)' : 'var(--bad)'}"/>`; });
+  body += `<line class="axis" x1="${m.l}" x2="${w - m.r}" y1="${h - m.b}" y2="${h - m.b}"/>`;
+  body += ticks.map((t) => `<text x="${x(t)}" y="${h - m.b + 18}" text-anchor="middle">${fmt(100 * t, 1)}</text>`).join('');
+  body += `<line x1="${x(0)}" x2="${x(0)}" y1="${m.t}" y2="${h - m.b}" stroke="var(--ink)" stroke-dasharray="2 3"/><text x="${x(0) - m.l < 60 ? x(0) + 4 : x(0) - 4}" y="${m.t + 10}" text-anchor="${x(0) - m.l < 60 ? 'start' : 'end'}" class="lbl-halo">no gap</text>`;
+  body += `<text x="${(m.l + w - m.r) / 2}" y="${h - 6}" text-anchor="middle">${w < 600 ? 'gap on that test set (points)' : 'gap on that test set (pretrained minus scratch, points)'}</text>`;
+  svg.innerHTML = body; svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
+  const behind = xs.filter((v) => v <= 0).length;
+  $('tKpi').innerHTML = kpi('', pts(GAP), 'the measured gap') + kpi('b', '&plusmn;' + fmt(100 * 1.96 * se, 2), 'points either way, 95% of test sets') +
+    kpi('', `${behind} of ${K}`, 'test sets where scratch ties or wins') + kpi('', fmt(n * d, 0), 'images where exactly one is right');
+  const clear = lo > 0, f = DR.unpairedSE(A, B, n);
+  $('tNote').innerHTML = `On ${fmt(n, 0)} images the gap lands between <b>${fmt(100 * lo, 2)}</b> and <b>${fmt(100 * hi, 2)}</b> points in 95% of test sets. ` +
+    (clear ? `Zero is outside that range, so a test set this large would show the pretrained model ahead almost every time.` : `Zero is inside that range: on a test set this size, a real ${fmt(100 * GAP, 2)}-point gap comes out as a tie or the other way round ${behind > K / 5 ? 'often' : 'now and then'}, here in ${behind} of ${K}.`) +
+    (n === 10000 && +$('tD').value === 13 ? ` This is the real case. The usual formula gives ${fmt(100 * (GAP - 1.96 * f), 2)} to ${fmt(100 * (GAP + 1.96 * f), 2)} points: the gap only just clears zero.` : '');
+  table('tTable', ['images where only one is right', 'error bar on the gap (95%)', 'test images needed for &plusmn;0.35 pts'],
+    [[pct(DIND) + ' (unrelated mistakes)', DIND], ['6%', 0.06], ['3%', 0.03], ['1.5%', 0.015]].map(([name, dd]) => [name, '&plusmn;' + fmt(100 * 1.96 * DR.pairedSE(GAP, dd, D.mae.n), 2) + ' pts on 10,000', fmt(Math.ceil((1.96 / 0.0035) ** 2 * (dd - GAP * GAP)), 0)]));
+}
+function initT() {
+  $('tA').textContent = pct(A, 2); $('tB').textContent = pct(B, 2); $('tInd').textContent = pct(DIND);
+  $('tN').oninput = drawT; $('tD').oninput = drawT; $('tNew').onclick = () => { tSeed++; drawT(); };
+  keep('tNew', () => tSeed, (v) => { tSeed = v; drawT(); });
+  drawT();
+}
+
+/* ---------- 2. which run ---------- */
+const STAGES = [13, 14, 15], COL = { 13: 'var(--c-c)', 14: 'var(--c-a)', 15: 'var(--c-b)' };
+const pairsOf = (stage, key) => D.repeats.filter((r) => r.stage === stage && !r.repeat).map((f) => [f, D.repeats.find((q) => q.stage === stage && q.repeat && q.size === f.size && q.rate === f.rate)]).map(([f, q]) => ({ f, q, a: f[key], b: q[key] }));
+const band = (stage) => DR.largestGap(pairsOf(stage, 'tpot_ms').map((p) => [p.a, p.b]));
+let rMetric = 'tpot';
+function drawR() {
+  const key = rMetric === 'tpot' ? 'tpot_ms' : 'goodput', svg = $('rChart'), w = W(svg), h = 210, m = { l: 86, r: 18, t: 18, b: 44 };
+  const all = STAGES.map((s) => pairsOf(s, key)), gaps = all.flat().map((p) => p.b / p.a - 1), top = Math.max(0.04, ...gaps.map(Math.abs)) * 1.15;
+  const x = scale(-top, top, m.l, w - m.r), row = (h - m.t - m.b) / 3;
+  let body = niceTicks(-top, top, w < 600 ? 4 : 8).map((t) => `<line class="grid-l" x1="${x(t)}" x2="${x(t)}" y1="${m.t}" y2="${h - m.b}"/><text x="${x(t)}" y="${h - m.b + 18}" text-anchor="middle">${t > 0 ? '+' : ''}${fmt(100 * t, 0)}%</text>`).join('');
+  all.forEach((ps, i) => {
+    const y = m.t + row * (i + 0.5);
+    body += `<text x="${m.l - 10}" y="${y + 4}" text-anchor="end">Stage ${STAGES[i]}</text>`;
+    ps.forEach((p) => { const g = p.b / p.a - 1; body += `<circle cx="${x(g)}" cy="${y + (p.f.size === '0.5B' ? -6 : 6)}" r="5" fill="${COL[STAGES[i]]}" opacity=".85"><title>${p.f.size} at ${p.f.rate} req/s: ${fmt(p.a, 1)} then ${fmt(p.b, 1)} ${key === 'tpot_ms' ? 'ms' : 'tok/s'} (${g > 0 ? '+' : ''}${fmt(100 * g, 1)}%)</title></circle>`; });
+  });
+  body += `<text x="${(m.l + w - m.r) / 2}" y="${h - 6}" text-anchor="middle">${w < 600 ? 'second run against the first' : `second run against the first, ${key === 'tpot_ms' ? 'median time per token' : 'goodput'}`}</text>`;
+  svg.innerHTML = body; svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
+  $('rKpi').innerHTML = all.map((ps, i) => { const big = ps.reduce((a, p) => (Math.abs(p.b / p.a - 1) > Math.abs(a.b / a.a - 1) ? p : a)); return kpi(i === 2 ? 'b' : '', pct(Math.abs(big.b / big.a - 1)), `largest, Stage ${STAGES[i]} (${big.f.size} at ${big.f.rate} req/s)`); }).join('');
+  const within = all.flat().filter((p) => Math.abs(p.b / p.a - 1) <= 0.02).length;
+  if (key === 'tpot_ms') $('rNote').innerHTML = `Time per token came back within <b>${pct(band(15))}</b> to <b>${pct(band(14))}</b> of itself, depending on the session. ${within} of the ${all.flat().length} pairs are within 2%. The largest gaps are at 8 requests a second, where the queue is full and a small hiccup delays many requests at once. A setting that wins by less than this, in one run each, has not shown it is faster.`;
+  else { const p = pairsOf(13, 'goodput').find((q) => q.f.size === '1.5B' && q.f.rate === 8); $('rNote').innerHTML = `Goodput counts only replies that met the time limits, so near overload it jumps as requests tip over the limit. In Stage 13 the 1.5B model at 8 requests a second gave <b>${fmt(p.a, 0)}</b> tokens a second on the first run and <b>${fmt(p.b, 0)}</b> on the second, with nothing changed. Away from overload it repeats within about 1%.`; }
+}
+let sSize = '1.5B';
+function drawS() {
+  const rows = (s) => D.repeats.filter((r) => r.stage === s && !r.repeat && r.size === sSize).sort((a, b) => a.rate - b.rate), svg = $('sChart'), w = W(svg), h = 260, m = { l: 52, r: 18, t: 22, b: 44 };
+  const rates = [1, 2, 4, 8], vals = STAGES.flatMap((s) => rows(s).map((r) => r.tpot_ms)), y = scale(0, Math.max(...vals) * 1.1, h - m.b, m.t), x = scale(0, 3, m.l + 20, w - m.r - 20);
+  let body = niceTicks(0, Math.max(...vals) * 1.1, 4).map((t) => `<line class="grid-l" x1="${m.l}" x2="${w - m.r}" y1="${y(t)}" y2="${y(t)}"/><text x="${m.l - 6}" y="${y(t) + 4}" text-anchor="end">${fmt(t, 0)}</text>`).join('');
+  rates.forEach((r, i) => { body += `<text x="${x(i)}" y="${h - m.b + 18}" text-anchor="middle">${r}</text>`; });
+  STAGES.forEach((s, k) => { const rr = rows(s), dx = (k - 1) * 5; body += `<polyline fill="none" stroke="${COL[s]}" stroke-width="2" points="${rr.map((r, i) => `${x(i) + dx},${y(r.tpot_ms)}`).join(' ')}"/>` + rr.map((r, i) => `<circle cx="${x(i) + dx}" cy="${y(r.tpot_ms)}" r="4" fill="${COL[s]}"><title>Stage ${s}, ${r.rate} req/s: ${fmt(r.tpot_ms, 1)} ms</title></circle>`).join(''); });
+  body += `<text x="4" y="12">median time per token (ms)</text><text x="${(m.l + w - m.r) / 2}" y="${h - 6}" text-anchor="middle">requests per second</text>`;
+  svg.innerHTML = body; svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
+  $('sLegend').innerHTML = D.sessions.map((s) => `<span><i style="background:${COL[s.stage]}"></i>Stage ${s.stage} (transformers ${s.transformers})</span>`).join('');
+  const r13 = rows(13), r14 = rows(14), r15 = rows(15), d = (a, b) => `${a > b ? '+' : '&minus;'}${fmt(Math.abs(100 * (a / b - 1)), 1)}%`;
+  table('sTable', ['requests per second', 'Stage 13 against 14', 'Stage 15 against 14', 'second run in Stage 14'], r14.map((r, i) => [fmt(r.rate, 0), d(r13[i].tpot_ms, r.tpot_ms), d(r15[i].tpot_ms, r.tpot_ms), d(pairsOf(14, 'tpot_ms').find((p) => p.f.size === sSize && p.f.rate === r.rate).b, r.tpot_ms)]));
+  const span13 = r13.map((r, i) => r.tpot_ms / r14[i].tpot_ms - 1);
+  $('sNote').innerHTML = `The same settings ran <b>${fmt(100 * Math.min(...span13), 0)}% to ${fmt(100 * Math.max(...span13), 0)}%</b> slower in Stage 13 than in Stage 14, while Stage 14's own second run stayed within a few percent. Between sessions the gap is several times the noise inside one. So a new setting measured today and an old one taken from last week's table cannot be compared. Each stage of mini-vllm reran its baseline in the same session for this reason.`;
+}
+let aStage = '15', aSize = '1.5B', aRate = '4';
+function drawA() {
+  const s = +aStage, bd = band(s), base = D.sessions.find((x) => x.stage === s).base, svg = $('abl'), w = W(svg);
+  const items = D.variants.filter((r) => r.stage === s && r.size === aSize && r.rate === +aRate).map((r) => ({ id: r.variant, label: r.label, v: r.tpot_ms }));
+  if (!items.length) { svg.innerHTML = ''; $('aNote').textContent = `Stage ${s} did not run the ${aSize} model at ${aRate} requests a second.`; return; }
+  const narrow = w < 600, gs = DR.groups(items, bd), order = gs.flat(), row = narrow ? 44 : 30, m = { l: narrow ? 10 : 290, r: 56, t: 14, b: 40 }, h = m.t + m.b + row * order.length + 6 * (gs.length - 1);
+  const top = Math.max(...order.map((o) => o.v)) * (1 + bd) * 1.05, x = scale(0, top, m.l, w - m.r), b0 = items.find((o) => o.id === base);
+  let body = niceTicks(0, top, narrow ? 3 : 6).map((t) => `<line class="grid-l" x1="${x(t)}" x2="${x(t)}" y1="${m.t}" y2="${h - m.b}"/><text x="${x(t)}" y="${h - m.b + 18}" text-anchor="middle">${fmt(t, 0)}</text>`).join('');
+  let yy = m.t;
+  gs.forEach((g) => {
+    if (g.length > 1) body += `<rect x="2" y="${yy - 2}" width="${w - 4}" height="${row * g.length + 2}" rx="6" fill="var(--surface-2)"/>`;
+    g.forEach((o) => {
+      const name = `${o.id} ${o.label}`.replace(/&/g, '&amp;'), cy = narrow ? yy + row - 13 : yy + row / 2;
+      body += `<rect x="${x(o.v * (1 - bd))}" y="${cy - 10}" width="${x(o.v * (1 + bd)) - x(o.v * (1 - bd))}" height="20" fill="var(--muted)" opacity=".25"/>`;
+      body += `<rect x="${m.l}" y="${cy - 5}" width="${x(o.v) - m.l}" height="10" rx="3" fill="${o.id === base ? 'var(--muted)' : 'var(--c-a)'}"><title>${name}: ${fmt(o.v, 1)} ms</title></rect>`;
+      body += narrow ? `<text class="name" x="${m.l}" y="${yy + 14}">${name}</text>` : `<text class="name" x="${m.l - 8}" y="${cy + 4}" text-anchor="end">${name}</text>`;
+      body += `<text x="${x(o.v * (1 + bd)) + 6}" y="${cy + 4}">${fmt(o.v, 1)}</text>`;
+      yy += row;
+    });
+    yy += 6;
+  });
+  body += `<text x="${(m.l + w - m.r) / 2}" y="${h - 6}" text-anchor="middle">median time per token (ms), shorter is better</text>`;
+  svg.innerHTML = body; svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
+  const best = gs[0], tied = best.map((o) => o.id).join(', ');
+  const gap12 = best.length > 1 ? best[best.length - 1].v / best[0].v - 1 : null, next = gs[1];
+  $('aNote').innerHTML = `This session's baseline moved by up to <b>${pct(bd)}</b> when run again. ` +
+    (best.length > 1 ? `The fastest group, <b>${tied}</b>, spans ${pct(gap12)}: inside that band, so these runs cannot say which of them is fastest. ` : `<b>${best[0].id}</b> is the fastest by more than the band. `) +
+    (next ? `The next group starts ${pct(next[0].v / best[0].v - 1)} behind, well outside it. ` : '') +
+    (b0 && best[0].id !== base ? `Against the baseline (${base}), ${best[0].id} is ${pct(1 - best[0].v / b0.v, 0)} faster: no amount of noise seen here explains that.` : '') +
+    (s === 13 ? ' Stage 13\'s write-up adds that the variants with the fallback moved by about a tenth between sessions, so read small gaps there with extra care.' : '');
+}
+function initRun() {
+  seg('rMetric', (v) => { rMetric = v; drawR(); });
+  seg('sSize', (v) => { sSize = v; drawS(); });
+  seg('aStage', (v) => { aStage = v; drawA(); }); seg('aSize', (v) => { aSize = v; drawA(); }); seg('aRate', (v) => { aRate = v; drawA(); });
+  drawR(); drawS(); drawA();
+}
+
+/* ---------- 3. how many runs ---------- */
+const CV15 = DR.runSpread(pairsOf(15, 'tpot_ms').map((p) => [p.a, p.b]));
+let eSeed = 1;
+const cvOf = () => +$('nCv').value / 400, gapOf = () => +$('nGap').value / 200;   // 0.25% steps up to 10%, 0.5% steps up to 20%
+function drawN() {
+  const cv = cvOf(), gap = gapOf(), need = DR.runsNeeded(cv, gap), svg = $('nChart'), w = W(svg), h = 240, m = { l: 52, r: 18, t: 22, b: 44 };
+  $('nCvv').textContent = pct(cv, 2); $('nGapv').textContent = pct(gap, 1);
+  const gx = Array.from({ length: 80 }, (_, i) => 0.0025 * Math.pow(80, i / 79)), x = scale(0.0025, 0.2, m.l, w - m.r, true), y = scale(1, 1000, h - m.b, m.t, true);
+  let body = [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000].map((t) => `<line class="grid-l" x1="${m.l}" x2="${w - m.r}" y1="${y(t)}" y2="${y(t)}"/><text x="${m.l - 6}" y="${y(t) + 4}" text-anchor="end">${t}</text>`).join('');
+  body += [0.005, 0.01, 0.02, 0.05, 0.1, 0.2].map((t) => `<text x="${x(t)}" y="${h - m.b + 18}" text-anchor="middle">${pct(t, t < 0.01 ? 1 : 0)}</text>`).join('');
+  body += `<polyline fill="none" stroke="var(--c-a)" stroke-width="2" points="${gx.map((g) => `${x(g)},${y(Math.min(1000, DR.runsNeeded(cv, g)))}`).join(' ')}"/>`;
+  body += `<line x1="${x(gap)}" x2="${x(gap)}" y1="${m.t}" y2="${h - m.b}" stroke="var(--ink)" stroke-dasharray="3 3"/><circle cx="${x(gap)}" cy="${y(Math.min(1000, need))}" r="6" fill="var(--c-a)" stroke="var(--surface)" stroke-width="2"/>`;
+  body += `<text x="4" y="12">runs of each setting</text><text x="${(m.l + w - m.r) / 2}" y="${h - 6}" text-anchor="middle">smallest gap that matters</text>`;
+  svg.innerHTML = body; svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
+  $('nKpi').innerHTML = kpi('b', fmt(need, 0), 'runs of each setting') + kpi('', fmt(2 * need, 0), 'runs in all') + kpi('', pct(1.96 * cv * Math.SQRT2 / Math.sqrt(need), 2), 'error bar on the gap after them');
+  drawE();
+}
+function drawE() {
+  const cv = cvOf(), gap = gapOf(), n = +$('eN').value, T = 200, res = DR.experiments(cv, gap, n, T, eSeed), svg = $('eChart'), w = W(svg), h = 200, m = { l: 14, r: 14, t: 18, b: 44 };
+  $('eNv').textContent = n;
+  const span = Math.max(2 * gap, ...res.map((r) => Math.abs(r.diff))) * 1.1, x = scale(-span, span, m.l, w - m.r), cols = {}, base = h - m.b - 4;
+  let body = niceTicks(-span, span, w < 600 ? 4 : 8).map((t) => `<text x="${x(t)}" y="${h - m.b + 18}" text-anchor="middle">${t > 0 ? '+' : ''}${fmt(100 * t, 1)}%</text>`).join('');
+  body += `<line class="axis" x1="${m.l}" x2="${w - m.r}" y1="${h - m.b}" y2="${h - m.b}"/><line x1="${x(0)}" x2="${x(0)}" y1="${m.t}" y2="${h - m.b}" stroke="var(--ink)" stroke-dasharray="2 3"/><line x1="${x(gap)}" x2="${x(gap)}" y1="${m.t}" y2="${h - m.b}" stroke="var(--c-b)" stroke-width="2"/><text x="${x(gap) + 4}" y="${m.t + 10}" class="lbl-halo">the real gap</text>`;
+  const C = { right: 'var(--good)', wrong: 'var(--bad)', tie: 'var(--muted)' };
+  const hc = {}; res.forEach((r) => { const c = Math.round((x(r.diff) - m.l) / 6); hc[c] = (hc[c] || 0) + 1; }); const dy = Math.min(5, (base - m.t - 14) / Math.max(...Object.values(hc)));
+  res.forEach((r) => { const c = Math.round((x(r.diff) - m.l) / 6), k = (cols[c] = (cols[c] || 0) + 1) - 1; body += `<circle cx="${m.l + c * 6}" cy="${base - k * dy}" r="${Math.min(2.4, Math.max(1.4, dy / 2))}" fill="${C[r.call]}"/>`; });
+  body += `<text x="${(m.l + w - m.r) / 2}" y="${h - 6}" text-anchor="middle">how much faster B looked in that comparison</text>`;
+  svg.innerHTML = body; svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
+  const c = (k) => res.filter((r) => r.call === k).length, need = DR.runsNeeded(cv, gap);
+  $('eKpi').innerHTML = kpi('b', pct(c('right') / T, 0), 'found B faster') + kpi('', pct(c('tie') / T, 0), 'could not tell') + kpi('', pct(c('wrong') / T, 0), 'picked A, wrongly');
+  $('eNote').innerHTML = n === 1 ? `With one run of each there is no way to see the spread, so no comparison can be called, however big the gap looks. Each dot still shows how far one pair of runs can stray from the real ${pct(gap, 1)}.` :
+    `With ${n} run${n > 1 ? 's' : ''} of each, ${pct(c('right') / T, 0)} of comparisons found the real gap. ` + (n >= need ? `That is at least the ${need} the calculator asks for, so about 80% or more should.` : `The calculator asks for ${need}; below that, a real gap is missed more often than found${c('right') / T > 0.5 ? ' or only just found' : ''}.`);
+}
+function initN() {
+  const rev = (cv) => Math.round(cv * 400);
+  $('nPreset').innerHTML = `Stage 15's baseline wobbled by about <b>${pct(CV15, 2)}</b> per run, worked out from its eight repeat pairs (<a href="#" id="nUse">use that</a>). The slider starts at 2%, a common figure for timing on a cloud GPU.`;
+  $('nUse').onclick = (e) => { e.preventDefault(); $('nCv').value = rev(CV15); drawN(); };
+  $('nCv').oninput = drawN; $('nGap').oninput = drawN; $('eN').oninput = drawE; $('eNew').onclick = () => { eSeed++; drawE(); };
+  keep('eNew', () => eSeed, (v) => { eSeed = v; drawE(); });
+  drawN();
+}
+
+/* ---------- boot ---------- */
+initT();
+const inits = { p2: initRun, p3: initN }, done = {};
+if (window.mlViz) window.mlViz.initTabs({ tablistId: 'tabs', slugs: { p1: 'test-set', p2: 'runs', p3: 'repeats' }, onSelect: (p) => { if (inits[p] && !done[p]) { done[p] = true; inits[p](); } } });
+else { initRun(); initN(); }
+const again = () => { drawT(); if (done.p2) { drawR(); drawS(); drawA(); } if (done.p3) drawN(); };
+window.addEventListener('resize', (() => { let t; return () => { clearTimeout(t); t = setTimeout(again, 150); }; })());
+})();
+</script>
+</body>
+</html>
