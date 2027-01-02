@@ -19,6 +19,7 @@ python3 td-lambda/build.py
 python3 policy-gradients/build.py
 python3 muon-optimizers/build.py
 python3 moe-routing/build.py
+python3 paged-attention/build.py
 python3 diffusion-sampling/build.py
 python3 qlora/build.py
 python3 gpt2-lab/build.py
@@ -35,6 +36,7 @@ if [ "${1:-}" = "--check-clean" ]; then
     policy-gradients/index.html \
     muon-optimizers/index.html \
     moe-routing/index.html \
+    paged-attention/index.html \
     diffusion-sampling/index.html \
     qlora/index.html \
     gpt2-lab/index.html \
@@ -66,6 +68,9 @@ node policy-gradients/tests/test_pg.js
 
 echo "==> Running moe-routing tests"
 node moe-routing/tests/test_moe.js
+
+echo "==> Running paged-attention tests"
+node paged-attention/tests/test_paged.js
 
 echo "==> Running diffusion-sampling tests"
 node diffusion-sampling/tests/test_diffusion.js

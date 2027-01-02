@@ -7,6 +7,7 @@ Interactive explainers for ML, RL, optimization, architectures, speech, and LLM 
 | `inference-playground/` | Continuous batching (prefill budgets, KV admission caps, closed + open loop), paged KV cache + measured pool breakdown, decode roofline + KV crossover + A100/H100 predictions, Stages 12 to 15 vs vLLM with Graph-in-Batch paradox &amp; ablations, and chunked prefill, prefix caching and preemption (Stages 16 to 18). Real Tesla T4 numbers from [mini-vllm](https://github.com/chizkidd/mini-vllm). | ready |
 | `speculative-decoding/` | Token-by-token draft/verify/rollback, the exact speedup law `E[tokens]/(k·c + v)`, and real T4 measurements from [mini-vllm](https://github.com/chizkidd/mini-vllm) Stages 6–11 showing why int8 and speculation fail to multiply. | ready |
 | `flashattention-tiling/` | Tile-by-tile FlashAttention with online softmax, verified against naive attention in the browser. Single file. | ready |
+| `paged-attention/` | Sequel to `flashattention-tiling`: step through copy + repeat, GQA head folding and in-place paged reads, online softmax by block, split rows with a combine step, a byte calculator, and Tesla T4 timings including the cases where in-place reads lost, from [mini-vllm](https://github.com/chizkidd/mini-vllm) Stages 13 to 15. | ready |
 | `diffusion-sampling/` | DDPM vs DDIM from the same noise with an exact 2D noise predictor, step count and spacing, the noise schedule, classifier-free guidance, FID/IS measured on a CIFAR-10 model from [ddpm-ddim](https://github.com/chizkidd/ddpm-ddim), and an SDE tab (VP, sub-VP and VE noise, random vs ODE sampling, a trained sub-VP model) from [score-sde](https://github.com/chizkidd/score-sde). | ready |
 | `gpt2-lab/` | A real GPT-2 124M run on TinyStories (loss, learning rate and saved stories by step), temperature and top-k on a tiny word-counting model, and parameter counts for the four GPT-2 sizes, from [gpt2-tinystories](https://github.com/chizkidd/gpt2-tinystories). | ready |
 | `qlora/` | NF4 rounding against evenly spaced levels, low-rank updates, a memory calculator for four Llama sizes, and a real Llama 3.2 3B run (held-out loss, overfitting by pass, before/after answers) from [qlora](https://github.com/chizkidd/qlora). | ready |
@@ -34,7 +35,7 @@ Every page loads three shared files through relative links, so keep the folder l
 ## Build & verify everything
 
 ```bash
-sh scripts/check.sh                # rebuilds all pages and runs all 15 test suites
+sh scripts/check.sh                # rebuilds all pages and runs all 16 test suites
 sh scripts/check.sh --check-clean  # also fails if generated index.html drifted (run in CI)
 ```
 
@@ -50,6 +51,7 @@ This opens every page in a real browser (light, dark and phone width), presses e
 
 ## Extracting measured data
 - **`inference-playground/`**: `python3 inference-playground/extract_data.py /path/to/mini-vllm/results > inference-playground/data.json && python3 inference-playground/build.py`
+- **`paged-attention/`**: `python3 paged-attention/extract_data.py /path/to/mini-vllm/results > paged-attention/data.json && python3 paged-attention/build.py`
 - **`speculative-decoding/`**: `python3 speculative-decoding/extract_data.py /path/to/mini-vllm/results > speculative-decoding/data.json && python3 speculative-decoding/build.py`
 - **`diffusion-sampling/`** (needs `pillow`): `python3 diffusion-sampling/extract_data.py /path/to/ddpm-ddim /path/to/score-sde > diffusion-sampling/data.json && python3 diffusion-sampling/build.py`
 - **`gpt2-lab/`**: `python3 gpt2-lab/extract_data.py /path/to/gpt2-tinystories > gpt2-lab/data.json && python3 gpt2-lab/build.py`

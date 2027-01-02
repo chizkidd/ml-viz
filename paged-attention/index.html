@@ -1,0 +1,364 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GQA Head Folding and Paged Attention</title>
+<meta name="description" content="Follow the bytes in one decode step: copy and repeat the KV cache, copy it without repeating, or read its scattered blocks in place. With timings from a Tesla T4.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="GQA Head Folding and Paged Attention — ml-viz">
+<meta property="og:description" content="Step through three ways to attend over a paged KV cache, check that they agree, and see when reading in place was faster and when it was not.">
+<meta property="og:url" content="https://chizkidd.github.io/ml-viz/paged-attention/">
+<!--share:start-->
+<meta property="og:image" content="https://chizkidd.github.io/ml-viz/shared/previews/paged-attention.png?v=0af1363d">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Paged Attention: How much data does each path move per layer, on every step?">
+<meta name="twitter:card" content="summary_large_image">
+<!--share:end-->
+<link rel="stylesheet" href="../shared/theme.css">
+<style>
+  .pool { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: var(--s-1); }
+  .blk { border: 1px solid var(--line); border-radius: var(--r-s); padding: 3px; background: var(--surface-2); }
+  .blk b { display: block; font: var(--t-xs) var(--mono); color: var(--muted); text-align: center; }
+  .slots { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1px; }
+  .slots i { height: 9px; border-radius: 1px; background: var(--line); }
+  .slots i.pad { background: repeating-linear-gradient(45deg, var(--hatch, var(--line)) 0 2px, transparent 2px 4px); }
+  .blk.hot { outline: 2px solid var(--ink); outline-offset: 1px; }
+  .rowline { display: grid; grid-template-columns: 7.5em minmax(0, 1fr); gap: var(--s-2); align-items: center; margin: var(--s-1) 0; font-size: var(--t-s); }
+  .strip { display: grid; gap: var(--s-1); }
+  .copies { display: grid; gap: 2px; }
+  .stage { min-height: 150px; }
+  @media (max-width: 600px) { .pool { grid-template-columns: repeat(8, minmax(0, 1fr)); } .rowline { grid-template-columns: 5.5em minmax(0, 1fr); } }
+</style>
+<script src="../shared/ui.js"></script>
+<script src="../shared/charts.js"></script>
+</head>
+<body>
+<div class="wrap">
+  <div class="topbar">
+    <a href="../">&larr; ml-viz</a>
+    <span class="sp"></span>
+    <a href="https://github.com/chizkidd/mini-vllm" target="_blank" rel="noopener" title="mini-vllm on GitHub">code</a>
+    <button class="btn" id="themeBtn" type="button" aria-label="Toggle dark mode">Theme</button>
+  </div>
+  <h1>GQA Head Folding and Paged Attention</h1>
+  <p class="lede">Paging stores the KV cache as scattered blocks so no memory is wasted. But attention wants one tidy tensor, so a simple engine copies the blocks back together on every step, for every token. This page removes those copies one at a time. It follows on from <a href="../flashattention-tiling/">FlashAttention tiling</a>.</p>
+
+  <div class="tabs" role="tablist" id="tabs">
+    <button class="tab" role="tab" aria-selected="true" data-p="p1">1. Follow the copies</button>
+    <button class="tab" role="tab" aria-selected="false" data-p="p2">2. Softmax in pieces</button>
+    <button class="tab" role="tab" aria-selected="false" data-p="p3">3. Count the bytes</button>
+    <button class="tab" role="tab" aria-selected="false" data-p="p4">4. Was it faster?</button>
+  </div>
+
+  <section class="panel" id="p1">
+    <div class="card">
+      <div class="row-head"><div><h2>One decode step, three ways <span class="badge simulated">computed live</span></h2>
+        <div class="small">Four requests of different lengths share a pool of 24 blocks, 4 tokens per block. In grouped-query attention (GQA), several query heads share one key-value head. Here 6 query heads share 1.</div></div></div>
+      <div class="controls">
+        <div class="ctl"><label>Path</label><div class="seg" id="cMode"><button data-v="expand" aria-pressed="true" type="button">Copy + repeat</button><button data-v="fold" aria-pressed="false" type="button">Fold heads</button><button data-v="paged" aria-pressed="false" type="button">In place</button></div></div>
+        <div class="ctl"><label>&nbsp;</label><div style="display:flex;gap:var(--s-2)"><button class="btn" id="prev" type="button">Back</button><button class="btn primary" id="next" type="button">Next step</button></div></div>
+      </div>
+      <h3>The block pool</h3>
+      <div class="pool" id="pool"></div>
+      <div class="legend" id="poolLeg"></div>
+      <div class="callout" id="stepNote"></div>
+      <div class="stage" id="stage"></div>
+      <div class="grid kpis" id="kWalk"></div>
+      <div class="small" id="agree"></div>
+    </div>
+  </section>
+
+  <section class="panel" id="p2" hidden>
+    <div class="card">
+      <h2>Softmax one block at a time <span class="badge simulated">computed live</span></h2>
+      <div class="small">Reading in place means never seeing the whole row at once, but softmax divides by a sum over the whole row. The fix is to carry three things forward: the largest score so far (m), the running denominator (l) and the running output. When a bigger score arrives, shrink what you have.</div>
+      <div class="formula">m' = max(m, block scores) &nbsp; l' = l &middot; e^(m &minus; m') + &Sigma; e^(s &minus; m') &nbsp; out' = out &middot; e^(m &minus; m') + &Sigma; e^(s &minus; m') &middot; v</div>
+      <div class="controls"><div class="ctl"><label for="cHead">Query head <span class="val" id="vHead"></span></label><input type="range" id="cHead" min="0" max="5" value="0"></div>
+        <div class="ctl"><label for="cStep">Blocks read <span class="val" id="vStep"></span></label><input type="range" id="cStep" min="1" max="6" value="1"></div></div>
+      <div style="overflow-x:auto"><table class="t" id="walkT"></table></div>
+      <div class="callout" id="walkNote"></div>
+    </div>
+    <div class="card">
+      <h2>Split one row across several workers <span class="badge simulated">computed live</span></h2>
+      <div class="small">Walking a long row block by block is slow for one GPU program. Several can take a share each, as long as their results are put on the same scale before adding.</div>
+      <div class="controls">
+        <div class="ctl"><label>Workers</label><div class="seg" id="cSplit"><button data-v="1" aria-pressed="false" type="button">1</button><button data-v="2" aria-pressed="true" type="button">2</button><button data-v="3" aria-pressed="false" type="button">3</button><button data-v="6" aria-pressed="false" type="button">6</button></div></div>
+        <div class="ctl"><label>Combine</label><div class="seg" id="cScale"><button data-v="1" aria-pressed="true" type="button">Rescale by max</button><button data-v="0" aria-pressed="false" type="button">Just add (wrong)</button></div></div>
+      </div>
+      <div style="overflow-x:auto"><table class="t" id="splitT"></table></div>
+      <div class="callout" id="splitNote"></div>
+    </div>
+  </section>
+
+  <section class="panel" id="p3" hidden>
+    <div class="card">
+      <h2>Bytes moved per layer, per step <span class="badge simulated">computed from shapes</span></h2>
+      <div class="small">Every copy counts as a read plus a write. "Fill" is how much of the widest row the average row uses: the copying paths pay for the padding, reading in place does not.</div>
+      <div class="controls">
+        <div class="ctl"><label>Qwen2.5 model</label><div class="seg" id="bSize"><button data-v="0.5B" aria-pressed="false" type="button">0.5B</button><button data-v="1.5B" aria-pressed="true" type="button">1.5B</button></div></div>
+        <div class="ctl"><label for="bB">Requests in batch <span class="val" id="vB"></span></label><input type="range" id="bB" min="1" max="32" value="16"></div>
+        <div class="ctl"><label for="bN">Blocks in widest row <span class="val" id="vN"></span></label><input type="range" id="bN" min="1" max="64" value="16"></div>
+        <div class="ctl"><label for="bF">Fill <span class="val" id="vF"></span></label><input type="range" id="bF" min="0.1" max="1" step="0.05" value="0.5"></div>
+      </div>
+      <svg class="chart" id="byteChart" role="img" aria-label="Megabytes moved by each path"></svg>
+      <div class="legend"><span><i style="background:var(--c-a)"></i>gather blocks</span><span><i style="background:var(--c-d)"></i>repeat heads</span><span><i style="background:var(--c-b)"></i>attention reads</span></div>
+      <div class="callout" id="byteNote"></div>
+    </div>
+    <div class="card">
+      <h2>What the copies cost on the GPU <span class="badge measured">measured</span></h2>
+      <div class="small">Tesla T4, one layer, every row full. Each piece was timed by itself, so the pieces need not add up exactly to the whole path.</div>
+      <div class="controls"><div class="ctl"><label>Requests</label><div class="seg" id="mB"><button data-v="4" aria-pressed="false" type="button">4</button><button data-v="16" aria-pressed="true" type="button">16</button><button data-v="32" aria-pressed="false" type="button">32</button></div></div></div>
+      <div style="overflow-x:auto"><table class="t" id="pieceT"></table></div>
+      <div class="callout" id="pieceNote"></div>
+    </div>
+  </section>
+
+  <section class="panel" id="p4" hidden>
+    <div class="card">
+      <h2>One attention call: copy or read in place? <span class="badge measured">measured</span></h2>
+      <div class="small">Tesla T4, one layer. All four were timed in the same session. "First kernel" gives one GPU program to each request and head. "Tuned" picks the best kernel and split for each batch shape.</div>
+      <div class="controls">
+        <div class="ctl"><label>Model</label><div class="seg" id="gSize"><button data-v="0.5B" aria-pressed="false" type="button">0.5B</button><button data-v="1.5B" aria-pressed="true" type="button">1.5B</button></div></div>
+        <div class="ctl"><label>Requests</label><div class="seg" id="gB"><button data-v="1" aria-pressed="false" type="button">1</button><button data-v="4" aria-pressed="false" type="button">4</button><button data-v="16" aria-pressed="false" type="button">16</button><button data-v="32" aria-pressed="true" type="button">32</button></div></div>
+        <div class="ctl"><label>Blocks in widest row</label><div class="seg" id="gN"><button data-v="4" aria-pressed="false" type="button">4</button><button data-v="16" aria-pressed="false" type="button">16</button><button data-v="64" aria-pressed="true" type="button">64</button></div></div>
+      </div>
+      <svg class="chart" id="gateChart" role="img" aria-label="Measured attention time by fill"></svg>
+      <div class="legend"><span><i style="background:var(--c-a)"></i>copy, folded heads</span><span><i style="background:var(--c-d)"></i>in place, first kernel</span><span><i style="background:var(--c-c)"></i>in place, grouped heads</span><span><i style="background:var(--c-b)"></i>in place, tuned</span></div>
+      <div class="callout" id="gateNote"></div>
+    </div>
+    <div class="card">
+      <h2>Inside a whole decode step <span class="badge measured">measured</span></h2>
+      <div class="small">GPU time by type of work, from the profiler. The two pairs come from different sessions, so compare within a pair, not across.</div>
+      <div style="overflow-x:auto"><table class="t" id="profT"></table></div>
+      <div class="callout" id="profNote"></div>
+    </div>
+    <div class="card">
+      <h2>What a user feels: time per output token <span class="badge measured">measured</span></h2>
+      <div class="small">Whole engine under load, 8 requests per second, median time per output token.</div>
+      <div class="grid two"><div><h3>First kernels (session 1)</h3><svg class="chart" id="top14" role="img" aria-label="Time per token, first session"></svg></div><div><h3>Tuned kernels (session 2)</h3><svg class="chart" id="top15" role="img" aria-label="Time per token, second session"></svg></div></div>
+      <div class="small" id="topKey"></div>
+    </div>
+  </section>
+
+<!--site:start-->
+  <nav class="next" aria-label="Learning path"><span class="where">Path: <b>Serving a language model</b>, 2 of 4</span> <a href="../flashattention-tiling/">&larr; FlashAttention tiling</a> <a href="../inference-playground/">Next: Inference Playground &rarr;</a></nav>
+  <section class="src" aria-labelledby="srcH">
+    <h2 id="srcH">Where this came from</h2>
+    <dl>
+      <dt>Data</dt><dd>Stages 13 to 15 in <a href="https://github.com/chizkidd/mini-vllm/tree/9303149/results" target="_blank" rel="noopener">mini-vllm at <span class="mono">9303149</span></a>, 31 December 2026. The steps, softmax and byte counts are computed in your browser.</dd>
+      <dt>Hardware</dt><dd>One Tesla T4.</dd>
+      <dt>Runs</dt><dd>Attention times are from repeated calls. Serving tests send 64 requests, once per setting, so small gaps may be noise.</dd>
+      <dt>Check</dt><dd><a href="https://github.com/chizkidd/ml-viz/blob/main/paged-attention/extract_data.py" target="_blank" rel="noopener">The extraction script</a> on that commit gives this page's data exactly. <a href="https://github.com/chizkidd/ml-viz/blob/main/paged-attention/tests/test_paged.js" target="_blank" rel="noopener">See the tests.</a></dd>
+    </dl>
+  </section>
+<!--site:end-->
+  <footer class="site">Algorithms ported from <a href="https://github.com/chizkidd/mini-vllm" target="_blank" rel="noopener">chizkidd/mini-vllm</a>. The measured timings come from its result files.</footer>
+</div>
+<script>
+/* Decode attention over a paged KV cache, four ways, on a small seeded example. Ports of the algorithms in the engine's model.py
+   (gqa_attention) and paged_attention.py (reference, blockwise, split-K + combine) and of attention_bytes in
+   bench/attention_cost.py. Pure functions, no DOM. Browser: window.PAGED. Node: module.exports. */
+(function (root) {
+  'use strict';
+  function rng(seed) {
+    let a = seed >>> 0;
+    return () => { a = (a + 0x6D2B79F5) >>> 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  }
+  const blocksOf = (len, bs) => Math.ceil(len / bs);
+
+  /* pool: k, v as [block][kvHead][slot][dim]. Slots no row owns hold NaN, so reading one is caught. */
+  function makeCase({ seed = 1, lens = [21, 6, 13, 3], bs = 4, H = 6, nkv = 1, hd = 4, poolBlocks = 24, NB = null } = {}) {
+    const r = rng(seed), g = () => Math.sqrt(-2 * Math.log(1 - r())) * Math.cos(2 * Math.PI * r());
+    const need = lens.map((n) => blocksOf(n, bs)), width = NB || Math.max(...need);
+    if (need.reduce((a, b) => a + b, 0) > poolBlocks) throw new Error('pool too small');
+    const free = [...Array(poolBlocks).keys()];
+    for (let i = free.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [free[i], free[j]] = [free[j], free[i]]; }
+    const mk = () => Array.from({ length: poolBlocks }, () => Array.from({ length: nkv }, () => Array.from({ length: bs }, () => new Array(hd).fill(NaN))));
+    const k = mk(), v = mk(), owner = new Array(poolBlocks).fill(-1);
+    const table = lens.map((n, b) => {
+      const t = free.splice(0, need[b]);
+      t.forEach((blk, j) => { owner[blk] = b; for (let h = 0; h < nkv; h++) for (let s = 0; s < Math.min(bs, n - j * bs); s++) for (let d = 0; d < hd; d++) { k[blk][h][s][d] = g(); v[blk][h][s][d] = g(); } });
+      return t;
+    });
+    const q = lens.map(() => Array.from({ length: H }, () => Array.from({ length: hd }, () => 1.6 * g())));
+    return { lens, bs, H, nkv, hd, nrep: H / nkv, NB: width, poolBlocks, table, owner, k, v, q };
+  }
+
+  const score = (c, b, h, blk, s) => { let t = 0; const kk = c.k[blk][Math.floor(h / c.nrep)][s]; for (let d = 0; d < c.hd; d++) t += c.q[b][h][d] * kk[d]; return t / Math.sqrt(c.hd); };
+
+  /* gather, mask, softmax over the whole row: the oracle. `expand` also repeats each key-value head, `fold` does not. Same numbers. */
+  function gathered(c, mode) {
+    return c.lens.map((n, b) => {
+      const K = [], V = [];                                  // [kv head][position]
+      for (let g = 0; g < c.nkv; g++) { K.push([]); V.push([]); c.table[b].forEach((blk) => { for (let s = 0; s < c.bs; s++) { K[g].push(c.k[blk][g][s]); V[g].push(c.v[blk][g][s]); } }); }
+      const heads = mode === 'expand' ? [...Array(c.H).keys()].map((h) => ({ K: K[Math.floor(h / c.nrep)].map((x) => x.slice()), V: V[Math.floor(h / c.nrep)].map((x) => x.slice()) })) : null;
+      return c.q[b].map((q, h) => {
+        const src = heads ? heads[h] : { K: K[Math.floor(h / c.nrep)], V: V[Math.floor(h / c.nrep)] };
+        const s = src.K.map((kk, p) => (p < n ? kk.reduce((t, x, d) => t + x * q[d], 0) / Math.sqrt(c.hd) : -Infinity)), m = Math.max(...s), w = s.map((x) => Math.exp(x - m)), W = w.reduce((x, y) => x + y, 0);
+        return Array.from({ length: c.hd }, (_, d) => w.reduce((t, x, p) => t + (p < n ? x * src.V[p][d] : 0), 0) / W);
+      });
+    });
+  }
+
+  /* online softmax over blocks [from, to) of one (row, head): running max m, denominator l, unnormalised sum acc */
+  function walk(c, b, h, from, to, trace) {
+    let m = -Infinity, l = 0, acc = new Array(c.hd).fill(0);
+    for (let j = from; j < to; j++) {
+      const blk = c.table[b][j], cnt = Math.min(c.bs, c.lens[b] - j * c.bs), s = [];
+      for (let i = 0; i < cnt; i++) s.push(score(c, b, h, blk, i));
+      const mNew = Math.max(m, ...s), scale = m === -Infinity ? 0 : Math.exp(m - mNew), p = s.map((x) => Math.exp(x - mNew)), before = m;
+      l = l * scale + p.reduce((x, y) => x + y, 0);
+      acc = acc.map((a, d) => a * scale + p.reduce((t, x, i) => t + x * c.v[blk][Math.floor(h / c.nrep)][i][d], 0));
+      m = mNew;
+      if (trace) trace.push({ j, blk, cnt, scores: s, mBefore: before, m, scale, l, out: acc.map((a) => a / l) });
+    }
+    return { m, l, acc };
+  }
+  function inPlace(c) { return c.lens.map((n, b) => c.q[b].map((_, h) => { const r = walk(c, b, h, 0, blocksOf(n, c.bs)); return r.acc.map((a) => a / r.l); })); }
+
+  /* Stage 15: split one row's blocks over `splits` programs, then combine. rescale = false is the repo's negative control. */
+  function splitRow(c, b, h, splits, rescale = true) {
+    const n = blocksOf(c.lens[b], c.bs), per = Math.ceil(n / splits), parts = [];
+    for (let s = 0; s < splits; s++) { const from = Math.min(n, s * per), to = Math.min(n, from + per); parts.push({ from, to, ...walk(c, b, h, from, to) }); }
+    const M = Math.max(...parts.map((p) => p.m));
+    parts.forEach((p) => { p.w = p.l > 0 ? (rescale ? Math.exp(p.m - M) : 1) : 0; });
+    const L = parts.reduce((t, p) => t + p.w * p.l, 0);
+    return { parts, m: M, l: L, rounds: per, out: Array.from({ length: c.hd }, (_, d) => parts.reduce((t, p) => t + p.w * p.acc[d], 0) / L) };
+  }
+  function maxDiff(a, b) { let m = 0; a.flat(3).forEach((x, i) => { const d = Math.abs(x - b.flat(3)[i]); if (!(d <= m)) m = d; }); return m; }
+
+  /* bench/attention_cost.py attention_bytes: one layer, one decode step; each copy counted as a read plus a write */
+  function attentionBytes({ B, NB, bs = 16, H, nkv, hd, bytes = 2, mode, fill = 1 }) {
+    const nrep = H / nkv, kv = B * NB * bs * nkv * hd * bytes;
+    if (mode === 'paged') { const a = Math.round(2 * kv * fill); return { kv, gather: 0, expand: 0, attend: a, total: a }; }
+    const ex = mode === 'expand' && nrep > 1, gather = 8 * kv, expand = ex ? 2 * (1 + nrep) * kv : 0, attend = 2 * (ex ? nrep : 1) * kv;
+    return { kv, gather, expand, attend, total: gather + expand + attend };
+  }
+  const SHAPES = { '0.5B': { H: 14, nkv: 2, hd: 64 }, '1.5B': { H: 12, nkv: 2, hd: 128 } };
+
+  const api = { rng, blocksOf, makeCase, gathered, walk, inPlace, splitRow, maxDiff, attentionBytes, SHAPES };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.PAGED = api;
+})(typeof window !== 'undefined' ? window : globalThis);
+
+</script>
+<script>
+const D = {"source":"chizkidd/mini-vllm results/stage13.json, stage14.json, stage15.json, Tesla T4","pieces":[{"size":"0.5B","B":4,"NB":4,"mb_expand":2.49037,"mb_fold":0.65536,"ms_gather":0.0094,"ms_expand":0.00853,"ms_attend_expanded":0.01506,"ms_attend_folded":0.01965,"ms_path_expand":0.0318,"ms_path_fold":0.02799},{"size":"0.5B","B":4,"NB":16,"mb_expand":9.96147,"mb_fold":2.62144,"ms_gather":0.01069,"ms_expand":0.02125,"ms_attend_expanded":0.03227,"ms_attend_folded":0.03413,"ms_path_expand":0.07104,"ms_path_fold":0.04669},{"size":"0.5B","B":4,"NB":64,"mb_expand":39.84589,"mb_fold":10.48576,"ms_gather":0.03159,"ms_expand":0.08919,"ms_attend_expanded":0.16718,"ms_attend_folded":0.13555,"ms_path_expand":0.26304,"ms_path_fold":0.17382},{"size":"0.5B","B":16,"NB":4,"mb_expand":9.96147,"mb_fold":2.62144,"ms_gather":0.01302,"ms_expand":0.02569,"ms_attend_expanded":0.03424,"ms_attend_folded":0.02262,"ms_path_expand":0.07442,"ms_path_fold":0.0325},{"size":"0.5B","B":16,"NB":16,"mb_expand":39.84589,"mb_fold":10.48576,"ms_gather":0.03202,"ms_expand":0.11091,"ms_attend_expanded":0.12626,"ms_attend_folded":0.05244,"ms_path_expand":0.30398,"ms_path_fold":0.09545},{"size":"0.5B","B":16,"NB":64,"mb_expand":159.38355,"mb_fold":41.94304,"ms_gather":0.1647,"ms_expand":0.59217,"ms_attend_expanded":0.47552,"ms_attend_folded":0.17821,"ms_path_expand":1.2109,"ms_path_fold":0.33217},{"size":"0.5B","B":32,"NB":4,"mb_expand":19.92294,"mb_fold":5.24288,"ms_gather":0.02022,"ms_expand":0.07292,"ms_attend_expanded":0.07131,"ms_attend_folded":0.02677,"ms_path_expand":0.16132,"ms_path_fold":0.04388},{"size":"0.5B","B":32,"NB":16,"mb_expand":79.69178,"mb_fold":20.97152,"ms_gather":0.0731,"ms_expand":0.28114,"ms_attend_expanded":0.25198,"ms_attend_folded":0.07637,"ms_path_expand":0.64374,"ms_path_fold":0.15412},{"size":"0.5B","B":32,"NB":64,"mb_expand":318.7671,"mb_fold":83.88608,"ms_gather":0.32249,"ms_expand":1.14395,"ms_attend_expanded":0.92475,"ms_attend_folded":0.20713,"ms_path_expand":2.447,"ms_path_fold":0.55709},{"size":"1.5B","B":4,"NB":4,"mb_expand":4.45645,"mb_fold":1.31072,"ms_gather":0.01332,"ms_expand":0.01563,"ms_attend_expanded":0.0186,"ms_attend_folded":0.02332,"ms_path_expand":0.03879,"ms_path_fold":0.03125},{"size":"1.5B","B":4,"NB":16,"mb_expand":17.82579,"mb_fold":5.24288,"ms_gather":0.015,"ms_expand":0.05416,"ms_attend_expanded":0.04436,"ms_attend_folded":0.03189,"ms_path_expand":0.11655,"ms_path_fold":0.05102},{"size":"1.5B","B":4,"NB":64,"mb_expand":71.30317,"mb_fold":20.97152,"ms_gather":0.07471,"ms_expand":0.15205,"ms_attend_expanded":0.17746,"ms_attend_folded":0.14533,"ms_path_expand":0.41969,"ms_path_fold":0.21578},{"size":"1.5B","B":16,"NB":4,"mb_expand":17.82579,"mb_fold":5.24288,"ms_gather":0.01823,"ms_expand":0.06233,"ms_attend_expanded":0.05603,"ms_attend_folded":0.02413,"ms_path_expand":0.134,"ms_path_fold":0.03998},{"size":"1.5B","B":16,"NB":16,"mb_expand":71.30317,"mb_fold":20.97152,"ms_gather":0.0761,"ms_expand":0.24591,"ms_attend_expanded":0.15228,"ms_attend_folded":0.05449,"ms_path_expand":0.5019,"ms_path_fold":0.13843},{"size":"1.5B","B":16,"NB":64,"mb_expand":285.21267,"mb_fold":83.88608,"ms_gather":0.32545,"ms_expand":0.99126,"ms_attend_expanded":0.53454,"ms_attend_folded":0.1468,"ms_path_expand":1.90427,"ms_path_fold":0.49344},{"size":"1.5B","B":32,"NB":4,"mb_expand":35.65158,"mb_fold":10.48576,"ms_gather":0.0374,"ms_expand":0.11136,"ms_attend_expanded":0.09166,"ms_attend_folded":0.03266,"ms_path_expand":0.24994,"ms_path_fold":0.08181},{"size":"1.5B","B":32,"NB":16,"mb_expand":142.60634,"mb_fold":41.94304,"ms_gather":0.16231,"ms_expand":0.54089,"ms_attend_expanded":0.24731,"ms_attend_folded":0.07658,"ms_path_expand":0.99846,"ms_path_fold":0.25093},{"size":"1.5B","B":32,"NB":64,"mb_expand":570.42534,"mb_fold":167.77216,"ms_gather":0.75648,"ms_expand":1.9741,"ms_attend_expanded":1.08412,"ms_attend_folded":0.21632,"ms_path_expand":3.78919,"ms_path_fold":0.92929}],"gate":[{"size":"0.5B","B":1,"NB":4,"fill":0.25,"mb_fold":0.16384,"mb_paged":0.00819,"ms_fold":0.02685,"ms_simple":0.00383,"ms_grouped":0.00478,"ms_split":0.00541,"ms_auto":0.00302},{"size":"0.5B","B":1,"NB":4,"fill":0.5,"mb_fold":0.16384,"mb_paged":0.01638,"ms_fold":0.02672,"ms_simple":0.00522,"ms_grouped":0.00714,"ms_split":0.00578,"ms_auto":0.00366},{"size":"0.5B","B":1,"NB":4,"fill":1.0,"mb_fold":0.16384,"mb_paged":0.03277,"ms_fold":0.02676,"ms_simple":0.00793,"ms_grouped":0.01182,"ms_split":0.00747,"ms_auto":0.00488},{"size":"0.5B","B":1,"NB":16,"fill":0.25,"mb_fold":0.65536,"mb_paged":0.03277,"ms_fold":0.04078,"ms_simple":0.00797,"ms_grouped":0.01173,"ms_split":0.00645,"ms_auto":0.00478},{"size":"0.5B","B":1,"NB":16,"fill":0.5,"mb_fold":0.65536,"mb_paged":0.06554,"ms_fold":0.04084,"ms_simple":0.0135,"ms_grouped":0.02118,"ms_split":0.0084,"ms_auto":0.00501},{"size":"0.5B","B":1,"NB":16,"fill":1.0,"mb_fold":0.65536,"mb_paged":0.13107,"ms_fold":0.04252,"ms_simple":0.02463,"ms_grouped":0.04014,"ms_split":0.01232,"ms_auto":0.00591},{"size":"0.5B","B":1,"NB":64,"fill":0.25,"mb_fold":2.62144,"mb_paged":0.13107,"ms_fold":0.09669,"ms_simple":0.02451,"ms_grouped":0.04011,"ms_split":0.01087,"ms_auto":0.0059},{"size":"0.5B","B":1,"NB":64,"fill":0.5,"mb_fold":2.62144,"mb_paged":0.26214,"ms_fold":0.09657,"ms_simple":0.04655,"ms_grouped":0.07789,"ms_split":0.01707,"ms_auto":0.00742},{"size":"0.5B","B":1,"NB":64,"fill":1.0,"mb_fold":2.62144,"mb_paged":0.52429,"ms_fold":0.09661,"ms_simple":0.09067,"ms_grouped":0.15467,"ms_split":0.02953,"ms_auto":0.01052},{"size":"0.5B","B":4,"NB":4,"fill":0.25,"mb_fold":0.65536,"mb_paged":0.03277,"ms_fold":0.02762,"ms_simple":0.00486,"ms_grouped":0.00484,"ms_split":0.00645,"ms_auto":0.0032},{"size":"0.5B","B":4,"NB":4,"fill":0.5,"mb_fold":0.65536,"mb_paged":0.06554,"ms_fold":0.0276,"ms_simple":0.00676,"ms_grouped":0.00713,"ms_split":0.00781,"ms_auto":0.00389},{"size":"0.5B","B":4,"NB":4,"fill":1.0,"mb_fold":0.65536,"mb_paged":0.13107,"ms_fold":0.0277,"ms_simple":0.01041,"ms_grouped":0.01184,"ms_split":0.01078,"ms_auto":0.0053},{"size":"0.5B","B":4,"NB":16,"fill":0.25,"mb_fold":2.62144,"mb_paged":0.13107,"ms_fold":0.04273,"ms_simple":0.01044,"ms_grouped":0.01177,"ms_split":0.01073,"ms_auto":0.00574},{"size":"0.5B","B":4,"NB":16,"fill":0.5,"mb_fold":2.62144,"mb_paged":0.26214,"ms_fold":0.04272,"ms_simple":0.01824,"ms_grouped":0.02127,"ms_split":0.01662,"ms_auto":0.00644},{"size":"0.5B","B":4,"NB":16,"fill":1.0,"mb_fold":2.62144,"mb_paged":0.52429,"ms_fold":0.04381,"ms_simple":0.03451,"ms_grouped":0.04124,"ms_split":0.02884,"ms_auto":0.00826},{"size":"0.5B","B":4,"NB":64,"fill":0.25,"mb_fold":10.48576,"mb_paged":0.52429,"ms_fold":0.16238,"ms_simple":0.03999,"ms_grouped":0.04376,"ms_split":0.0307,"ms_auto":0.00866},{"size":"0.5B","B":4,"NB":64,"fill":0.5,"mb_fold":10.48576,"mb_paged":1.04858,"ms_fold":0.1469,"ms_simple":0.07087,"ms_grouped":0.08328,"ms_split":0.05424,"ms_auto":0.01179},{"size":"0.5B","B":4,"NB":64,"fill":1.0,"mb_fold":10.48576,"mb_paged":2.09715,"ms_fold":0.14723,"ms_simple":0.13883,"ms_grouped":0.15931,"ms_split":0.09963,"ms_auto":0.01862},{"size":"0.5B","B":16,"NB":4,"fill":0.25,"mb_fold":2.62144,"mb_paged":0.13107,"ms_fold":0.03027,"ms_simple":0.0093,"ms_grouped":0.00664,"ms_split":0.01161,"ms_auto":0.0038},{"size":"0.5B","B":16,"NB":4,"fill":0.5,"mb_fold":2.62144,"mb_paged":0.26214,"ms_fold":0.02975,"ms_simple":0.01517,"ms_grouped":0.01055,"ms_split":0.01735,"ms_auto":0.00475},{"size":"0.5B","B":16,"NB":4,"fill":1.0,"mb_fold":2.62144,"mb_paged":0.52429,"ms_fold":0.02936,"ms_simple":0.02715,"ms_grouped":0.01845,"ms_split":0.02868,"ms_auto":0.00641},{"size":"0.5B","B":16,"NB":16,"fill":0.25,"mb_fold":10.48576,"mb_paged":0.52429,"ms_fold":0.08169,"ms_simple":0.03295,"ms_grouped":0.02058,"ms_split":0.03201,"ms_auto":0.00685},{"size":"0.5B","B":16,"NB":16,"fill":0.5,"mb_fold":10.48576,"mb_paged":1.04858,"ms_fold":0.08672,"ms_simple":0.06264,"ms_grouped":0.0387,"ms_split":0.05812,"ms_auto":0.01053},{"size":"0.5B","B":16,"NB":16,"fill":1.0,"mb_fold":10.48576,"mb_paged":2.09715,"ms_fold":0.08665,"ms_simple":0.11866,"ms_grouped":0.07387,"ms_split":0.10325,"ms_auto":0.01789},{"size":"0.5B","B":16,"NB":64,"fill":0.25,"mb_fold":41.94304,"mb_paged":2.09715,"ms_fold":0.30434,"ms_simple":0.12135,"ms_grouped":0.07551,"ms_split":0.10274,"ms_auto":0.01736},{"size":"0.5B","B":16,"NB":64,"fill":0.5,"mb_fold":41.94304,"mb_paged":4.1943,"ms_fold":0.30155,"ms_simple":0.22155,"ms_grouped":0.13853,"ms_split":0.19059,"ms_auto":0.02899},{"size":"0.5B","B":16,"NB":64,"fill":1.0,"mb_fold":41.94304,"mb_paged":8.38861,"ms_fold":0.3051,"ms_simple":0.42852,"ms_grouped":0.26293,"ms_split":0.39454,"ms_auto":0.05556},{"size":"0.5B","B":32,"NB":4,"fill":0.25,"mb_fold":5.24288,"mb_paged":0.26214,"ms_fold":0.04032,"ms_simple":0.01718,"ms_grouped":0.0112,"ms_split":0.01644,"ms_auto":0.0049},{"size":"0.5B","B":32,"NB":4,"fill":0.5,"mb_fold":5.24288,"mb_paged":0.52429,"ms_fold":0.04178,"ms_simple":0.03179,"ms_grouped":0.02119,"ms_split":0.0297,"ms_auto":0.00697},{"size":"0.5B","B":32,"NB":4,"fill":1.0,"mb_fold":5.24288,"mb_paged":1.04858,"ms_fold":0.03947,"ms_simple":0.05649,"ms_grouped":0.03661,"ms_split":0.05405,"ms_auto":0.00958},{"size":"0.5B","B":32,"NB":16,"fill":0.25,"mb_fold":20.97152,"mb_paged":1.04858,"ms_fold":0.14189,"ms_simple":0.06551,"ms_grouped":0.03927,"ms_split":0.05951,"ms_auto":0.01036},{"size":"0.5B","B":32,"NB":16,"fill":0.5,"mb_fold":20.97152,"mb_paged":2.09715,"ms_fold":0.13365,"ms_simple":0.11795,"ms_grouped":0.07206,"ms_split":0.1022,"ms_auto":0.01572},{"size":"0.5B","B":32,"NB":16,"fill":1.0,"mb_fold":20.97152,"mb_paged":4.1943,"ms_fold":0.13418,"ms_simple":0.22901,"ms_grouped":0.13393,"ms_split":0.19677,"ms_auto":0.0276},{"size":"0.5B","B":32,"NB":64,"fill":0.25,"mb_fold":83.88608,"mb_paged":4.1943,"ms_fold":0.49506,"ms_simple":0.23016,"ms_grouped":0.13103,"ms_split":0.19258,"ms_auto":0.02961},{"size":"0.5B","B":32,"NB":64,"fill":0.5,"mb_fold":83.88608,"mb_paged":8.38861,"ms_fold":0.49945,"ms_simple":0.42748,"ms_grouped":0.25687,"ms_split":0.40029,"ms_auto":0.0559},{"size":"0.5B","B":32,"NB":64,"fill":1.0,"mb_fold":83.88608,"mb_paged":16.77722,"ms_fold":0.48671,"ms_simple":0.85638,"ms_grouped":0.49599,"ms_split":0.84284,"ms_auto":0.10598},{"size":"1.5B","B":1,"NB":4,"fill":0.25,"mb_fold":0.32768,"mb_paged":0.01638,"ms_fold":0.03159,"ms_simple":0.00486,"ms_grouped":0.00886,"ms_split":0.00703,"ms_auto":0.0037},{"size":"1.5B","B":1,"NB":4,"fill":0.5,"mb_fold":0.32768,"mb_paged":0.03277,"ms_fold":0.02828,"ms_simple":0.0062,"ms_grouped":0.01275,"ms_split":0.00698,"ms_auto":0.0046},{"size":"1.5B","B":1,"NB":4,"fill":1.0,"mb_fold":0.32768,"mb_paged":0.06554,"ms_fold":0.02748,"ms_simple":0.0098,"ms_grouped":0.02208,"ms_split":0.00945,"ms_auto":0.00658},{"size":"1.5B","B":1,"NB":16,"fill":0.25,"mb_fold":1.31072,"mb_paged":0.06554,"ms_fold":0.03616,"ms_simple":0.00973,"ms_grouped":0.02186,"ms_split":0.00785,"ms_auto":0.00577},{"size":"1.5B","B":1,"NB":16,"fill":0.5,"mb_fold":1.31072,"mb_paged":0.13107,"ms_fold":0.03794,"ms_simple":0.01822,"ms_grouped":0.04234,"ms_split":0.01135,"ms_auto":0.00605},{"size":"1.5B","B":1,"NB":16,"fill":1.0,"mb_fold":1.31072,"mb_paged":0.26214,"ms_fold":0.03607,"ms_simple":0.03163,"ms_grouped":0.07851,"ms_split":0.01714,"ms_auto":0.00766},{"size":"1.5B","B":1,"NB":64,"fill":0.25,"mb_fold":5.24288,"mb_paged":0.26214,"ms_fold":0.08684,"ms_simple":0.03286,"ms_grouped":0.08162,"ms_split":0.01447,"ms_auto":0.00725},{"size":"1.5B","B":1,"NB":64,"fill":0.5,"mb_fold":5.24288,"mb_paged":0.52429,"ms_fold":0.08428,"ms_simple":0.06256,"ms_grouped":0.15703,"ms_split":0.0238,"ms_auto":0.00991},{"size":"1.5B","B":1,"NB":64,"fill":1.0,"mb_fold":5.24288,"mb_paged":1.04858,"ms_fold":0.08431,"ms_simple":0.12242,"ms_grouped":0.30783,"ms_split":0.04289,"ms_auto":0.0149},{"size":"1.5B","B":4,"NB":4,"fill":0.25,"mb_fold":1.31072,"mb_paged":0.06554,"ms_fold":0.02873,"ms_simple":0.00605,"ms_grouped":0.00774,"ms_split":0.00799,"ms_auto":0.00373},{"size":"1.5B","B":4,"NB":4,"fill":0.5,"mb_fold":1.31072,"mb_paged":0.13107,"ms_fold":0.02872,"ms_simple":0.00909,"ms_grouped":0.01256,"ms_split":0.00965,"ms_auto":0.00485},{"size":"1.5B","B":4,"NB":4,"fill":1.0,"mb_fold":1.31072,"mb_paged":0.26214,"ms_fold":0.02858,"ms_simple":0.01518,"ms_grouped":0.02178,"ms_split":0.01414,"ms_auto":0.00716},{"size":"1.5B","B":4,"NB":16,"fill":0.25,"mb_fold":5.24288,"mb_paged":0.26214,"ms_fold":0.04589,"ms_simple":0.01701,"ms_grouped":0.02346,"ms_split":0.01468,"ms_auto":0.0076},{"size":"1.5B","B":4,"NB":16,"fill":0.5,"mb_fold":5.24288,"mb_paged":0.52429,"ms_fold":0.04462,"ms_simple":0.02979,"ms_grouped":0.04341,"ms_split":0.0237,"ms_auto":0.00894},{"size":"1.5B","B":4,"NB":16,"fill":1.0,"mb_fold":5.24288,"mb_paged":1.04858,"ms_fold":0.04649,"ms_simple":0.05938,"ms_grouped":0.08371,"ms_split":0.04075,"ms_auto":0.01224},{"size":"1.5B","B":4,"NB":64,"fill":0.25,"mb_fold":20.97152,"mb_paged":1.04858,"ms_fold":0.1883,"ms_simple":0.06634,"ms_grouped":0.08711,"ms_split":0.04181,"ms_auto":0.01198},{"size":"1.5B","B":4,"NB":64,"fill":0.5,"mb_fold":20.97152,"mb_paged":2.09715,"ms_fold":0.1829,"ms_simple":0.12071,"ms_grouped":0.16264,"ms_split":0.0759,"ms_auto":0.01744},{"size":"1.5B","B":4,"NB":64,"fill":1.0,"mb_fold":20.97152,"mb_paged":4.1943,"ms_fold":0.18299,"ms_simple":0.22087,"ms_grouped":0.32527,"ms_split":0.14328,"ms_auto":0.03118},{"size":"1.5B","B":16,"NB":4,"fill":0.25,"mb_fold":5.24288,"mb_paged":0.26214,"ms_fold":0.03822,"ms_simple":0.01335,"ms_grouped":0.01325,"ms_split":0.01615,"ms_auto":0.00501},{"size":"1.5B","B":16,"NB":4,"fill":0.5,"mb_fold":5.24288,"mb_paged":0.52429,"ms_fold":0.03814,"ms_simple":0.02322,"ms_grouped":0.02253,"ms_split":0.0257,"ms_auto":0.00691},{"size":"1.5B","B":16,"NB":4,"fill":1.0,"mb_fold":5.24288,"mb_paged":1.04858,"ms_fold":0.03691,"ms_simple":0.0408,"ms_grouped":0.03929,"ms_split":0.04202,"ms_auto":0.00999},{"size":"1.5B","B":16,"NB":16,"fill":0.25,"mb_fold":20.97152,"mb_paged":1.04858,"ms_fold":0.12445,"ms_simple":0.04585,"ms_grouped":0.04392,"ms_split":0.04469,"ms_auto":0.01021},{"size":"1.5B","B":16,"NB":16,"fill":0.5,"mb_fold":20.97152,"mb_paged":2.09715,"ms_fold":0.12806,"ms_simple":0.09006,"ms_grouped":0.07809,"ms_split":0.07968,"ms_auto":0.0164},{"size":"1.5B","B":16,"NB":16,"fill":1.0,"mb_fold":20.97152,"mb_paged":4.1943,"ms_fold":0.12388,"ms_simple":0.17013,"ms_grouped":0.14413,"ms_split":0.14723,"ms_auto":0.02978},{"size":"1.5B","B":16,"NB":64,"fill":0.25,"mb_fold":83.88608,"mb_paged":4.1943,"ms_fold":0.45176,"ms_simple":0.18455,"ms_grouped":0.14705,"ms_split":0.14819,"ms_auto":0.03022},{"size":"1.5B","B":16,"NB":64,"fill":0.5,"mb_fold":83.88608,"mb_paged":8.38861,"ms_fold":0.45231,"ms_simple":0.32492,"ms_grouped":0.27308,"ms_split":0.28352,"ms_auto":0.05466},{"size":"1.5B","B":16,"NB":64,"fill":1.0,"mb_fold":83.88608,"mb_paged":16.77722,"ms_fold":0.45355,"ms_simple":0.61897,"ms_grouped":0.53795,"ms_split":0.5847,"ms_auto":0.10041},{"size":"1.5B","B":32,"NB":4,"fill":0.25,"mb_fold":10.48576,"mb_paged":0.52429,"ms_fold":0.06674,"ms_simple":0.02554,"ms_grouped":0.02337,"ms_split":0.02389,"ms_auto":0.00664},{"size":"1.5B","B":32,"NB":4,"fill":0.5,"mb_fold":10.48576,"mb_paged":1.04858,"ms_fold":0.0671,"ms_simple":0.0453,"ms_grouped":0.04027,"ms_split":0.04237,"ms_auto":0.00952},{"size":"1.5B","B":32,"NB":4,"fill":1.0,"mb_fold":10.48576,"mb_paged":2.09715,"ms_fold":0.06996,"ms_simple":0.08848,"ms_grouped":0.07666,"ms_split":0.07679,"ms_auto":0.015},{"size":"1.5B","B":32,"NB":16,"fill":0.25,"mb_fold":41.94304,"mb_paged":2.09715,"ms_fold":0.23482,"ms_simple":0.09495,"ms_grouped":0.08242,"ms_split":0.07992,"ms_auto":0.01518},{"size":"1.5B","B":32,"NB":16,"fill":0.5,"mb_fold":41.94304,"mb_paged":4.1943,"ms_fold":0.23293,"ms_simple":0.17485,"ms_grouped":0.14325,"ms_split":0.14649,"ms_auto":0.02707},{"size":"1.5B","B":32,"NB":16,"fill":1.0,"mb_fold":41.94304,"mb_paged":8.38861,"ms_fold":0.23508,"ms_simple":0.32531,"ms_grouped":0.27617,"ms_split":0.2956,"ms_auto":0.04975},{"size":"1.5B","B":32,"NB":64,"fill":0.25,"mb_fold":167.77216,"mb_paged":8.38861,"ms_fold":0.84944,"ms_simple":0.34001,"ms_grouped":0.27593,"ms_split":0.29737,"ms_auto":0.05576},{"size":"1.5B","B":32,"NB":64,"fill":0.5,"mb_fold":167.77216,"mb_paged":16.77722,"ms_fold":0.85289,"ms_simple":0.6396,"ms_grouped":0.5402,"ms_split":0.63401,"ms_auto":0.10331},{"size":"1.5B","B":32,"NB":64,"fill":1.0,"mb_fold":167.77216,"mb_paged":33.55443,"ms_fold":0.85365,"ms_simple":1.30414,"ms_grouped":1.06561,"ms_split":1.31257,"ms_auto":0.21269}],"tuning":[{"size":"0.5B","B":1,"NB":4,"best_kernel":"simple","num_splits":1,"num_warps":1},{"size":"0.5B","B":1,"NB":16,"best_kernel":"split","num_splits":8,"num_warps":1},{"size":"0.5B","B":1,"NB":64,"best_kernel":"split","num_splits":8,"num_warps":1},{"size":"0.5B","B":4,"NB":4,"best_kernel":"simple","num_splits":1,"num_warps":1},{"size":"0.5B","B":4,"NB":16,"best_kernel":"split","num_splits":8,"num_warps":1},{"size":"0.5B","B":4,"NB":64,"best_kernel":"split","num_splits":8,"num_warps":1},{"size":"0.5B","B":16,"NB":4,"best_kernel":"simple","num_splits":1,"num_warps":1},{"size":"0.5B","B":16,"NB":16,"best_kernel":"simple","num_splits":1,"num_warps":1},{"size":"0.5B","B":16,"NB":64,"best_kernel":"split","num_splits":2,"num_warps":1},{"size":"0.5B","B":32,"NB":4,"best_kernel":"simple","num_splits":1,"num_warps":1},{"size":"0.5B","B":32,"NB":16,"best_kernel":"simple","num_splits":1,"num_warps":1},{"size":"0.5B","B":32,"NB":64,"best_kernel":"simple","num_splits":1,"num_warps":1},{"size":"1.5B","B":1,"NB":4,"best_kernel":"simple","num_splits":1,"num_warps":1},{"size":"1.5B","B":1,"NB":16,"best_kernel":"split","num_splits":8,"num_warps":1},{"size":"1.5B","B":1,"NB":64,"best_kernel":"split","num_splits":8,"num_warps":1},{"size":"1.5B","B":4,"NB":4,"best_kernel":"simple","num_splits":1,"num_warps":1},{"size":"1.5B","B":4,"NB":16,"best_kernel":"split","num_splits":8,"num_warps":1},{"size":"1.5B","B":4,"NB":64,"best_kernel":"split","num_splits":8,"num_warps":1},{"size":"1.5B","B":16,"NB":4,"best_kernel":"simple","num_splits":1,"num_warps":1},{"size":"1.5B","B":16,"NB":16,"best_kernel":"simple","num_splits":1,"num_warps":1},{"size":"1.5B","B":16,"NB":64,"best_kernel":"split","num_splits":2,"num_warps":1},{"size":"1.5B","B":32,"NB":4,"best_kernel":"simple","num_splits":1,"num_warps":1},{"size":"1.5B","B":32,"NB":16,"best_kernel":"simple","num_splits":1,"num_warps":1},{"size":"1.5B","B":32,"NB":64,"best_kernel":"simple","num_splits":1,"num_warps":1}],"profile13":[{"size":"0.5B","mode":"expand","total_ms":31.8219,"attention":7.51039,"matmul":6.40898,"copy and index":16.10646,"elementwise":1.79607},{"size":"0.5B","mode":"fold","total_ms":21.79593,"attention":2.67876,"matmul":7.40889,"copy and index":8.85594,"elementwise":2.85233},{"size":"1.5B","mode":"expand","total_ms":71.90614,"attention":11.68637,"matmul":18.92942,"copy and index":38.27752,"elementwise":2.97649},{"size":"1.5B","mode":"fold","total_ms":36.90618,"attention":2.51742,"matmul":18.52596,"copy and index":13.2043,"elementwise":2.64269}],"profile14":[{"size":"0.5B","mode":"gather","total_ms":14.90183,"attention":1.45747,"matmul":6.23625,"copy and index":5.68051,"elementwise":1.5276},{"size":"0.5B","mode":"paged_grouped","total_ms":19.73388,"attention":7.28371,"matmul":7.89304,"copy and index":1.50386,"elementwise":3.05326},{"size":"1.5B","mode":"gather","total_ms":39.33401,"attention":2.63805,"matmul":18.7277,"copy and index":15.31379,"elementwise":2.63509},{"size":"1.5B","mode":"paged_grouped","total_ms":31.51399,"attention":9.2112,"matmul":18.69984,"copy and index":1.10512,"elementwise":2.47891}],"top14":[{"size":"0.5B","variant":"B0","tpot_ms":46.7},{"size":"0.5B","variant":"K0","tpot_ms":14.4},{"size":"0.5B","variant":"K1","tpot_ms":12.9},{"size":"0.5B","variant":"K2","tpot_ms":13.7},{"size":"0.5B","variant":"K3","tpot_ms":13.5},{"size":"1.5B","variant":"B0","tpot_ms":139.3},{"size":"1.5B","variant":"K0","tpot_ms":57.6},{"size":"1.5B","variant":"K1","tpot_ms":43.6},{"size":"1.5B","variant":"K2","tpot_ms":45.6},{"size":"1.5B","variant":"K3","tpot_ms":46.4},{"size":"1.5B","variant":"K4","tpot_ms":38.2}],"top15":[{"size":"0.5B","variant":"B0","tpot_ms":51.2},{"size":"0.5B","variant":"S14","tpot_ms":13.2},{"size":"0.5B","variant":"F1","tpot_ms":12.8},{"size":"0.5B","variant":"F2","tpot_ms":12.6},{"size":"0.5B","variant":"F3","tpot_ms":12.0},{"size":"0.5B","variant":"F4","tpot_ms":11.8},{"size":"1.5B","variant":"B0","tpot_ms":144.8},{"size":"1.5B","variant":"S14","tpot_ms":42.4},{"size":"1.5B","variant":"F1","tpot_ms":37.8},{"size":"1.5B","variant":"F2","tpot_ms":38.2},{"size":"1.5B","variant":"F3","tpot_ms":38.7},{"size":"1.5B","variant":"F4","tpot_ms":34.5}]};
+(function () {
+'use strict';
+const $ = (id) => document.getElementById(id);
+const { fmt, kpi, seg, barChart } = window.mlCharts;
+if (window.mlViz) window.mlViz.initTheme('themeBtn');
+const bars = (svg, groups, o) => barChart(svg, groups, { top: 14, ...o });
+const COL = ['var(--c-a)', 'var(--c-b)', 'var(--c-c)', 'var(--c-d)'], NAME = ['A', 'B', 'C', 'D'];
+const C = PAGED.makeCase(), oracle = PAGED.gathered(C, 'expand');
+const need = C.lens.map((n) => PAGED.blocksOf(n, C.bs));
+
+/* ---------- 1. follow the copies ---------- */
+const cnt = (b, j) => Math.max(0, Math.min(C.bs, C.lens[b] - j * C.bs));
+const slots = (b, j) => `<div class="slots">${Array.from({ length: C.bs }, (_, s) => (b >= 0 && s < cnt(b, j) ? `<i style="background:${COL[b]}"></i>` : '<i class="pad"></i>')).join('')}</div>`;
+const strip = (width, copies = 1) => C.lens.map((n, b) => `<div class="rowline"><span>${NAME[b]}, ${n} tokens</span><div class="copies">${Array.from({ length: copies }, () => `<div class="strip" style="grid-template-columns:repeat(${width},minmax(0,1fr))">${Array.from({ length: width }, (_, j) => slots(b, j)).join('')}</div>`).join('')}</div></div>`).join('');
+const NBv = C.NB, tok = (n) => n * C.nkv;               // unit: one token's key and value in one key-value head
+const pad = C.lens.length * NBv * C.bs, real = C.lens.reduce((a, b) => a + b, 0);
+const PATH = {
+  expand: [
+    ['The cache lives in scattered blocks. Hatched slots are empty. Below is each request\'s list of block numbers.', 0, () => tableView(-1)],
+    [`<b>Gather.</b> Copy every request's blocks into one rectangle, as wide as the longest request (${NBv} blocks). Short requests get padding, and the padding is copied too. The engine makes two copies here: one to pull the blocks out, one to line them up.`, 4 * pad, () => strip(NBv)],
+    [`<b>Repeat.</b> Copy each key-value head ${C.nrep} times, so every query head has its own. The copies are identical.`, pad + C.nrep * pad, () => strip(NBv, C.nrep)],
+    ['<b>Attend.</b> Read all the copies, hide the padding with a mask, and take the softmax.', C.nrep * pad, () => strip(NBv, C.nrep)]],
+  fold: [
+    ['The cache lives in scattered blocks. Hatched slots are empty. Below is each request\'s list of block numbers.', 0, () => tableView(-1)],
+    [`<b>Gather.</b> The same two copies as before, padding included.`, 4 * pad, () => strip(NBv)],
+    [`<b>Fold and attend.</b> Treat the ${C.nrep} query heads that share a key-value head as ${C.nrep} queries against one copy. No repeat is needed, and the answer is the same.`, pad, () => strip(NBv)]],
+  paged: [['The cache lives in scattered blocks. This path never moves them. The attention kernel is given each request\'s list of block numbers instead.', 0, () => tableView(-1)],
+    ...Array.from({ length: NBv }, (_, j) => { const rows = C.table.map((t, b) => [t[j], b]).filter(([x]) => x != null);
+      return [`<b>Read block ${j + 1} of each request</b> straight from the pool: ${rows.map(([x, b]) => `${NAME[b]} reads #${x}`).join(', ')}. ${rows.length < 4 ? 'Shorter requests are already finished.' : 'Empty slots are skipped.'}`, rows.reduce((t, [, b]) => t + cnt(b, j), 0), () => tableView(j), rows.map(([x]) => x)]; })],
+};
+const tableView = (j) => C.table.map((t, b) => `<div class="rowline"><span>${NAME[b]}, ${C.lens[b]} tokens</span><div style="font:var(--t-xs) var(--mono);display:flex;gap:var(--s-1);flex-wrap:wrap">${t.map((x, i) => `<span style="padding:2px var(--s-2);border-radius:var(--r-s);border:1px solid ${i === j ? 'var(--ink)' : 'var(--line)'};${i < j ? 'opacity:.45' : ''}">#${x}</span>`).join('')}</div></div>`).join('');
+const total = (m) => PATH[m].reduce((t, s) => t + s[1], 0);
+let mode = 'expand', st = 0;
+function drawWalk() {
+  const P = PATH[mode], cur = P[st], hot = cur[3] || (st === 1 && mode !== 'paged' ? C.owner.map((o, i) => (o >= 0 ? i : -1)) : []);
+  $('pool').innerHTML = C.owner.map((o, i) => `<div class="blk ${hot.includes(i) ? 'hot' : ''}"><b>#${i}</b>${slots(o, o >= 0 ? C.table[o].indexOf(i) : 0)}</div>`).join('');
+  $('stepNote').innerHTML = `Step ${st + 1} of ${P.length}. ${cur[0]}`;
+  $('stage').innerHTML = cur[2]();
+  $('kWalk').innerHTML = kpi(mode === 'expand' ? 'a' : mode === 'fold' ? 'c' : 'b', fmt(P.slice(0, st + 1).reduce((t, s) => t + tok(s[1]), 0), 0), 'token slots read or written so far') + ['expand', 'fold', 'paged'].map((m) => kpi('', fmt(tok(total(m)), 0), `full step: ${{ expand: 'copy + repeat', fold: 'copy, fold heads', paged: 'read in place' }[m]}`)).join('');
+  $('prev').disabled = st === 0; $('next').textContent = st === P.length - 1 ? 'Start again' : 'Next step';
+}
+seg('cMode', (v) => { mode = v; st = 0; drawWalk(); });
+$('prev').onclick = () => { st = Math.max(0, st - 1); drawWalk(); };
+$('next').onclick = () => { st = (st + 1) % PATH[mode].length; drawWalk(); };
+if (window.mlViz) window.mlViz.keep('next', () => st, (v) => { st = Math.min(v, PATH[mode].length - 1); drawWalk(); });
+$('poolLeg').innerHTML = NAME.map((n, i) => `<span><i style="background:${COL[i]}"></i>request ${n}</span>`).join('') + '<span>hatched: empty slot</span><span>outlined: being read</span>';
+{ const d1 = PAGED.maxDiff(oracle, PAGED.gathered(C, 'fold')), d2 = PAGED.maxDiff(oracle, PAGED.inPlace(C)), ok = d1 < 1e-9 && d2 < 1e-9;
+  $('agree').innerHTML = `${ok ? 'Checked just now' : '<b>Mismatch</b>'}: all three paths ${ok ? 'give the same attention output on this example' : 'should agree but do not'} (largest difference ${Math.max(d1, d2).toExponential(1)}). The counts read each slot once per copy. The real kernels may read a block again for each query head.`; }
+
+/* ---------- 2. softmax in pieces ---------- */
+let head = 0, splits = 2, rescale = true;
+const vec = (a) => '[' + a.map((x) => x.toFixed(2)).join(', ') + ']';
+function drawSoft() {
+  const n = +$('cStep').value, tr = []; PAGED.walk(C, 0, head, 0, need[0], tr);
+  $('vHead').textContent = head + 1; $('vStep').textContent = `${n} of ${need[0]}`;
+  $('walkT').innerHTML = '<tr><th>block</th><th>scores</th><th>max m</th><th>shrink old by</th><th>denominator l</th><th>output so far</th></tr>' + tr.slice(0, n).map((t, i) => `<tr class="${i === n - 1 ? 'sel' : ''}"><td>#${t.blk}</td><td style="font-family:var(--mono)">${t.scores.map((x) => x.toFixed(2)).join('  ')}</td><td>${t.m.toFixed(2)}</td><td>${i ? t.scale.toFixed(3) : 'start'}</td><td>${t.l.toFixed(3)}</td><td style="font-family:var(--mono)">${vec(t.out)}</td></tr>`).join('');
+  const cur = tr[n - 1], full = oracle[0][head], err = Math.max(...full.map((x, d) => Math.abs(x - cur.out[d])));
+  $('walkNote').innerHTML = n === need[0] ? `All ${n} blocks read. The output matches the all-at-once softmax ${vec(full)}: largest difference <b>${err.toExponential(1)}</b>.` : `Request A has ${need[0]} blocks. After ${n}, the output is exact for the tokens read so far, and <b>${err.toFixed(2)}</b> away from the final answer. ${n > 1 ? (cur.scale < 1 ? 'This block held a new largest score, so everything before it was shrunk.' : 'No new largest score here, so nothing was shrunk.') : ''}`;
+  const s = PAGED.splitRow(C, 0, head, splits, rescale), e = Math.max(...full.map((x, d) => Math.abs(x - s.out[d])));
+  $('splitT').innerHTML = '<tr><th>worker</th><th>blocks</th><th>its max m</th><th>its denominator l</th><th>weight when combined</th></tr>' + s.parts.map((p, i) => `<tr><td>${i + 1}</td><td>${p.from + 1}${p.to > p.from + 1 ? ' to ' + p.to : ''}</td><td>${p.m.toFixed(2)}</td><td>${p.l.toFixed(3)}</td><td>${p.w.toFixed(3)}</td></tr>`).join('');
+  $('splitNote').innerHTML = `Each worker reads at most <b>${s.rounds}</b> of the ${need[0]} blocks. Combined output ${vec(s.out)}, ${e < 1e-9 ? `the same as the full softmax (difference <b>${e.toExponential(1)}</b>).` : `<b style="color:var(--bad)">wrong by ${e.toFixed(3)}</b>. Each worker divided by its own largest score, so their sums are on different scales and cannot simply be added.`}${splits === 1 ? ' With one worker there is nothing to combine.' : ''}`;
+}
+$('cHead').addEventListener('input', (e) => { head = +e.target.value; drawSoft(); }); $('cStep').addEventListener('input', drawSoft);
+seg('cSplit', (v) => { splits = +v; drawSoft(); }); seg('cScale', (v) => { rescale = v === '1'; drawSoft(); });
+
+/* ---------- 3. bytes ---------- */
+let bs = '1.5B', mb = 16;
+function drawBytes() {
+  const B = +$('bB').value, NB = +$('bN').value, fill = +$('bF').value, f = (m) => PAGED.attentionBytes({ B, NB, ...PAGED.SHAPES[bs], mode: m, fill });
+  $('vB').textContent = B; $('vN').textContent = `${NB} (${NB * 16} tokens)`; $('vF').textContent = fmt(fill * 100, 0) + '%';
+  const rows = [['Copy + repeat', f('expand')], ['Copy, fold heads', f('fold')], ['Read in place', f('paged')]], w = 900, h = 170, l = 130, top = rows[0][1].total, x = (v) => v / top * (w - l - 90);
+  $('byteChart').setAttribute('viewBox', `0 0 ${w} ${h}`);
+  $('byteChart').innerHTML = rows.map(([n, r], i) => { let at = l; const y = 14 + i * 52; return `<text x="${l - 10}" y="${y + 21}" text-anchor="end">${n}</text>` + [['gather', 'var(--c-a)'], ['expand', 'var(--c-d)'], ['attend', 'var(--c-b)']].map(([k, c]) => { const q = x(r[k]), o = `<rect x="${at}" y="${y}" width="${q}" height="32" fill="${c}"><title>${n}, ${k}: ${fmt(r[k] / 1e6, 2)} MB</title></rect>`; at += q; return q ? o : ''; }).join('') + `<text x="${at + 8}" y="${y + 21}" class="lbl-strong">${fmt(r.total / 1e6, r.total < 1e7 ? 2 : 0)} MB</text>`; }).join('');
+  const [e, fo, p] = rows.map((r) => r[1].total);
+  $('byteNote').innerHTML = `Folding heads moves <b>${fmt(fo / e * 100, 0)}%</b> of the bytes of copy + repeat. Reading in place moves <b>${fmt(p / e * 100, 1)}%</b>. Fewer bytes does not guarantee less time: tab 4 has cases where the first in-place kernels lost.`;
+}
+function drawPieces() {
+  const rows = D.pieces.filter((r) => r.size === bs && r.B === mb), t = (v) => v.toFixed(3);
+  $('pieceT').innerHTML = '<tr><th>blocks per row</th><th>gather</th><th>repeat heads</th><th>attend, repeated</th><th>attend, folded</th><th>whole path, repeated</th><th>whole path, folded</th></tr>' + rows.map((r) => `<tr><td>${r.NB}</td>${['ms_gather', 'ms_expand', 'ms_attend_expanded', 'ms_attend_folded', 'ms_path_expand', 'ms_path_fold'].map((k) => `<td>${t(r[k])} ms</td>`).join('')}</tr>`).join('');
+  const r = rows[rows.length - 1];
+  $('pieceNote').innerHTML = `Qwen2.5-${bs}, ${mb} requests, ${r.NB} blocks each: folding cut the whole path from <b>${t(r.ms_path_expand)} ms</b> to <b>${t(r.ms_path_fold)} ms</b>, <b>${fmt(r.ms_path_expand / r.ms_path_fold, 1)}x</b> faster. The model choice above applies here too.`;
+}
+function initBytes() {
+  seg('bSize', (v) => { bs = v; drawBytes(); drawPieces(); }); seg('mB', (v) => { mb = +v; drawPieces(); });
+  ['bB', 'bN', 'bF'].forEach((i) => $(i).addEventListener('input', drawBytes)); drawBytes(); drawPieces();
+}
+
+/* ---------- 4. measured ---------- */
+let gs = '1.5B', gb = 32, gn = 64;
+function drawGate() {
+  const rows = D.gate.filter((r) => r.size === gs && r.B === gb && r.NB === gn).sort((a, b) => a.fill - b.fill), us = Math.max(...rows.flatMap((r) => [r.ms_fold, r.ms_simple, r.ms_grouped])) < .5, k = us ? 1000 : 1, u = us ? '\u00b5s' : 'ms';
+  bars($('gateChart'), rows.map((r) => ({ label: `${fmt(r.fill * 100, 0)}% full`, bars: [['copy', r.ms_fold, 'var(--c-a)'], ['first kernel', r.ms_simple, 'var(--c-d)'], ['grouped', r.ms_grouped, 'var(--c-c)'], ['tuned', r.ms_auto, 'var(--c-b)']].map(([name, v, color]) => ({ name, v: v * k, color })) })), { w: 760, h: 260, yTitle: `${u} per call`, fmtV: (v) => v.toFixed(us ? 1 : 2) });
+  const f = rows[rows.length - 1], best = Math.min(f.ms_simple, f.ms_grouped), T = D.tuning.find((r) => r.size === gs && r.B === gb && r.NB === gn), worst = Math.min(...D.gate.map((r) => r.ms_fold / r.ms_auto));
+  $('gateNote').innerHTML = (best > f.ms_fold ? `With every row full, both first kernels were <b>slower</b> than copying (best ${fmt(best * k, 3)} against ${fmt(f.ms_fold * k, 3)} ${u}), even though they move far fewer bytes.` : `With every row full, the better first kernel took ${fmt(best * k, 3)} ${u}, against ${fmt(f.ms_fold * k, 3)} ${u} for copying.`) +
+    ` The tuned kernel took <b>${fmt(f.ms_auto * k, 3)} ${u}</b>, <b>${fmt(f.ms_fold / f.ms_auto, 1)}x</b> faster than copying. Here tuning chose ${T.num_splits > 1 ? `${T.num_splits} workers per row` : 'one worker per row'}, with the smallest thread setting (<code>num_warps = 1</code>), which it picked for every shape. Across all ${D.gate.length} measured cases it was at least ${fmt(worst, 1)}x faster than copying.`;
+}
+function initGate() {
+  seg('gSize', (v) => { gs = v; drawGate(); }); seg('gB', (v) => { gb = +v; drawGate(); }); seg('gN', (v) => { gn = +v; drawGate(); }); drawGate();
+  const K = ['attention', 'matmul', 'copy and index', 'elementwise', 'total_ms'], lab = { expand: 'copy + repeat', fold: 'copy, fold heads', gather: 'copy, fold heads', paged_grouped: 'in place, grouped heads' };
+  const body = (rows, s) => rows.map((r) => `<tr><td>${s}</td><td>${r.size}</td><td>${lab[r.mode]}</td>${K.map((k) => `<td>${r[k].toFixed(1)}</td>`).join('')}</tr>`).join('');
+  $('profT').innerHTML = '<tr><th>pair</th><th>model</th><th>path</th><th>attention</th><th>matmul</th><th>copy and index</th><th>elementwise</th><th>total ms</th></tr>' + body(D.profile13, 'fold') + body(D.profile14, 'in place');
+  const g = (s, m) => D.profile14.find((r) => r.size === s && r.mode === m).total_ms;
+  $('profNote').innerHTML = `Folding helped both models. Reading in place removed most of the copying, but the first kernels spent longer in attention itself. On 1.5B that was a good trade (${g('1.5B', 'gather').toFixed(1)} to ${g('1.5B', 'paged_grouped').toFixed(1)} ms). On 0.5B it was not: the step got <b>slower</b>, ${g('0.5B', 'gather').toFixed(1)} to ${g('0.5B', 'paged_grouped').toFixed(1)} ms.`;
+  const tpot = (id, rows, pick) => bars($(id), pick.map(([v, label, color]) => ({ label, bars: [{ v: rows.find((r) => r.size === '1.5B' && r.variant === v).tpot_ms, color }] })), { w: 520, h: 230, yTitle: 'ms per token, Qwen2.5-1.5B', fmtV: (v) => v.toFixed(1) });
+  tpot('top14', D.top14, [['B0', 'older engine', 'var(--muted)'], ['K0', 'copy, folded', 'var(--c-a)'], ['K1', 'per head', 'var(--c-d)'], ['K2', 'grouped', 'var(--c-c)'], ['K4', 'best mix', 'var(--c-b)']]);
+  tpot('top15', D.top15, [['B0', 'older engine', 'var(--muted)'], ['S14', 'session 1 best', 'var(--c-d)'], ['F1', 'split rows', 'var(--c-c)'], ['F4', 'tuned', 'var(--c-b)']]);
+  $('topKey').innerHTML = 'The older engine differs in more than its copies: most of its steps also ran without a compiled CUDA graph, so do not read its whole gap as the cost of copying. "Best mix" picks the better first kernel for each batch and never falls back to copying. "Session 1 best" is that same setup, run again.';
+}
+
+/* ---------- boot ---------- */
+drawWalk();
+const inits = { p2: drawSoft, p3: initBytes, p4: initGate }, done = {};
+if (window.mlViz) window.mlViz.initTabs({ tablistId: 'tabs', slugs: { p1: 'copies', p2: 'softmax', p3: 'bytes', p4: 'measured' }, onSelect: (p) => { if (inits[p] && !done[p]) { done[p] = true; inits[p](); } } });
+})();
+</script>
+</body>
+</html>

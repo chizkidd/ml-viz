@@ -3,6 +3,7 @@
   "paths": [
     { "name": "Serving a language model", "steps": [
       ["flashattention-tiling", "compute attention without storing the whole matrix"],
+      ["paged-attention", "read a cache that is split into blocks, without copying it"],
       ["inference-playground", "run many requests at once and find the bottleneck"],
       ["speculative-decoding", "guess tokens ahead, and see why int8 does not add to it"] ] },
     { "name": "Building and training a model", "steps": [
@@ -21,6 +22,12 @@
       ["policy-gradients", "learn what to do directly"] ] }
   ],
   "pages": {
+    "paged-attention": { "title": "Paged Attention",
+      "preview": ["p3", "#byteChart", "How much data does each path move per layer, on every step?"],
+      "Data": "Stages 13 to 15 in {mini-vllm@9303149:results}, 31 December 2026. The steps, softmax and byte counts are computed in your browser.",
+      "Hardware": "One Tesla T4.",
+      "Runs": "Attention times are from repeated calls. Serving tests send 64 requests, once per setting, so small gaps may be noise.",
+      "Check": "{script:extract_data.py} on that commit gives this page's data exactly. {tests:tests/test_paged.js}" },
     "inference-playground": { "title": "Inference Playground",
       "preview": ["p3", "#rChart", "How many requests can one GPU serve, and what stops it?"],
       "Data": "Stages 1 to 5, 12 to 18 and the vLLM comparisons in {mini-vllm@9303149:results}, 31 December 2026.",
