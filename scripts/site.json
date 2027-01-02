@@ -68,7 +68,7 @@
       "Check": "{script:extract_data.py} on that commit gives this page's data exactly. {tests:tests/test_mae.js}" },
     "igbo-tone-loss": { "title": "Igbo tone-loss explorer",
       "preview": ["p6", "#ownPairs", "Does a speech model keep Igbo's tone marks? Test your own text"],
-      "Data": "21 clips with transcripts and model output from {igbo-asr-tonal-evaluation@2b7aacb:data}, 30 November 2026.",
+      "Data": "21 clips with transcripts and model output from {igbo-asr-tonal-evaluation@2b7aacb:data}, 30 November 2026. Pitch is measured from the published audio by {script:extract_pitch.py}, with Praat's autocorrelation method at the study's settings.",
       "Model": "omniASR-CTC-1B, one output per clip.",
       "Limits": "One speaker, 21 clips.",
       "Check": "All 21 transcripts and outputs match that commit. The clip groups and audio notes come from working files that are not public yet. {tests:tests/test_metrics.js}" },

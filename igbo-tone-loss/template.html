@@ -110,6 +110,14 @@
           <div class="legend"><span><i class="sw-tone"></i>tone mark (grave, acute)</span><span><i class="sw-dot"></i>dot-below letter (ị ọ ụ)</span><span><i class="sw-both"></i>both on one letter</span></div>
         </div>
         <div class="card">
+          <div class="row-head"><h3>How high the voice was <span class="badge measured">measured</span></h3><span class="small">click the line to play from there</span></div>
+          <div class="small">Pitch through the recording, in semitones above or below this clip's typical pitch. Gaps are pauses and sounds made without the voice, such as <i>s</i> or <i>k</i>.</div>
+          <svg class="chart" id="pitchChart" role="img" aria-label="Pitch of the voice through this recording"></svg>
+          <div class="grid kpis" id="pitchK"></div>
+          <svg class="chart" id="pitchAll" role="img" aria-label="How much the pitch moves in each of the 21 recordings"></svg>
+          <div class="callout" id="pitchNote"></div>
+        </div>
+        <div class="card">
           <div class="grid kpis" id="clipK"></div>
           <div class="small" id="clipNote"></div>
           <span class="lbl">Transcription error profiles (Levenshtein CER &amp; WER)</span>
@@ -271,7 +279,7 @@
   <section class="src" aria-labelledby="srcH">
     <h2 id="srcH">Where this came from</h2>
     <dl>
-      <dt>Data</dt><dd>21 clips with transcripts and model output from <a href="https://github.com/chizkidd/igbo-asr-tonal-evaluation/tree/2b7aacb/data" target="_blank" rel="noopener">igbo-asr-tonal-evaluation at <span class="mono">2b7aacb</span></a>, 30 November 2026.</dd>
+      <dt>Data</dt><dd>21 clips with transcripts and model output from <a href="https://github.com/chizkidd/igbo-asr-tonal-evaluation/tree/2b7aacb/data" target="_blank" rel="noopener">igbo-asr-tonal-evaluation at <span class="mono">2b7aacb</span></a>, 30 November 2026. Pitch is measured from the published audio by <a href="https://github.com/chizkidd/ml-viz/blob/main/igbo-tone-loss/extract_pitch.py" target="_blank" rel="noopener">The extraction script</a>, with Praat's autocorrelation method at the study's settings.</dd>
       <dt>Model</dt><dd>omniASR-CTC-1B, one output per clip.</dd>
       <dt>Limits</dt><dd>One speaker, 21 clips.</dd>
       <dt>Check</dt><dd>All 21 transcripts and outputs match that commit. The clip groups and audio notes come from working files that are not public yet. <a href="https://github.com/chizkidd/ml-viz/blob/main/igbo-tone-loss/tests/test_metrics.js" target="_blank" rel="noopener">See the tests.</a></dd>
@@ -283,6 +291,7 @@
 
 <script>
 const ROWS = /*__ROWS__*/;
+const PITCH = /*__PITCH__*/;
 (function () {
 'use strict';
 const $ = (id) => document.getElementById(id);
@@ -503,6 +512,61 @@ seg('hlSeg', ['all', 'tone', 'dot'], hl, (v) => { hl = v; drawClip(); }, (v) => 
 buildClipList();
 if (window.mlViz) window.mlViz.keep('clipList', () => cur, (v) => { if (ROWS.some((r) => r.id === v)) { cur = v; drawClip(); } });
 
+/* ---------- pitch of the voice (extract_pitch.py: Praat autocorrelation on the published audio) ---------- */
+const PABC = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
+function pitchOf(id) {
+  const c = PITCH.clips[id], out = [];
+  for (let i = 0; i < c.f0.length; i += 2) out.push(c.f0[i] === '.' ? null : PITCH.lo + PITCH.step * (64 * PABC.indexOf(c.f0[i]) + PABC.indexOf(c.f0[i + 1])));
+  return out;
+}
+let pitchSx = null, pitchDur = 0;
+function drawPitch(r) {
+  const c = PITCH.clips[r.clip_id], f = pitchOf(r.clip_id), svg = $('pitchChart'), cw = svg.clientWidth;
+  const w = cw && cw < 600 ? Math.max(300, Math.round(cw)) : 900, h = 220, m = { l: 40, r: 12, t: 12, b: 36 }, Y = 12;
+  const { scale, niceTicks } = window.mlCharts;
+  pitchDur = PITCH.dt * f.length + c.t0;
+  const x = scale(0, pitchDur, m.l, w - m.r), y = scale(-Y, Y, h - m.b, m.t), clamp = (v) => Math.max(-Y, Math.min(Y, v));
+  let body = [-12, -6, 0, 6, 12].map((t) => `<line class="grid-l" x1="${m.l}" x2="${w - m.r}" y1="${y(t)}" y2="${y(t)}"/><text x="${m.l - 6}" y="${y(t) + 4}" text-anchor="end">${t > 0 ? '+' : t < 0 ? '&minus;' : ''}${Math.abs(t)}</text>`).join('');
+  body += niceTicks(0, pitchDur, w < 600 ? 4 : 8).map((t) => `<text x="${x(t)}" y="${h - m.b + 16}" text-anchor="middle">${t}</text>`).join('');
+  let seg = [], lines = '';
+  const flush = () => { if (seg.length > 1) lines += `<polyline fill="none" stroke="var(--c-a)" stroke-width="2" stroke-linejoin="round" points="${seg.join(' ')}"/>`; else if (seg.length) lines += `<circle cx="${seg[0].split(',')[0]}" cy="${seg[0].split(',')[1]}" r="1.6" fill="var(--c-a)"/>`; seg = []; };
+  f.forEach((v, i) => { if (v == null) flush(); else seg.push(`${x(c.t0 + i * PITCH.dt).toFixed(1)},${y(clamp(v)).toFixed(1)}`); });
+  flush();
+  body += lines + `<line id="pitchCur" x1="${m.l}" x2="${m.l}" y1="${m.t}" y2="${h - m.b}" stroke="var(--ink)" stroke-width="1.5" opacity="0"/>`;
+  body += `<rect x="${m.l}" y="${m.t}" width="${w - m.l - m.r}" height="${h - m.t - m.b}" fill="transparent" style="cursor:pointer" id="pitchHit"/>`;
+  body += `<text x="${(m.l + w - m.r) / 2}" y="${h - 4}" text-anchor="middle">seconds</text>`;
+  svg.innerHTML = body; svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
+  pitchSx = { x, m, w };
+  const au = $('clipAudio');
+  if (!au.dataset.pitch) { au.dataset.pitch = '1'; ['play', 'seeked', 'timeupdate'].forEach((ev) => au.addEventListener(ev, movePitchCursor)); }
+  movePitchCursor();
+  $('pitchHit').onclick = (e) => { const b = svg.getBoundingClientRect(), px = (e.clientX - b.left) / b.width * w, a = $('clipAudio'); a.currentTime = Math.max(0, Math.min(pitchDur, (px - m.l) / (w - m.l - m.r) * pitchDur)); a.play().catch(() => {}); };
+  const far = f.filter((v) => v != null && Math.abs(v) > Y).length;
+  $('pitchK').innerHTML = kpi('', `${Math.round(c.median_hz)} Hz`, 'typical pitch in this clip') + kpi('b', `${c.sd_st.toFixed(2)} st`, 'how much it moves (standard deviation)') +
+    kpi('', `${c.range_st.toFixed(1)} st`, 'span of the middle 90%') + kpi('', `${Math.round(100 * c.voiced / c.frames)}%`, 'of the time with voice');
+  // all 21 clips on one line, by how much their pitch moves
+  const all = Object.entries(PITCH.clips).map(([k, v]) => [k, v.sd_st]), sa = $('pitchAll'), hh = 70, lo = Math.floor(Math.min(...all.map((a) => a[1])) * 2) / 2, hi = Math.ceil(Math.max(...all.map((a) => a[1])) * 2) / 2;
+  const xa = scale(lo, hi, m.l, w - m.r);
+  let sb = `<line class="axis" x1="${m.l}" x2="${w - m.r}" y1="34" y2="34"/>` + niceTicks(lo, hi, w < 600 ? 4 : 8).map((t) => `<text x="${xa(t)}" y="52" text-anchor="middle">${t}</text>`).join('');
+  all.forEach(([k, v]) => { const me = k === r.clip_id; sb += `<circle cx="${xa(v)}" cy="34" r="${me ? 7 : 5}" fill="${me ? 'var(--c-a)' : 'var(--muted)'}" opacity="${me ? 1 : 0.45}"><title>clip ${k}: ${v.toFixed(2)} st</title></circle>`; });
+  sb += `<text x="${xa(c.sd_st)}" y="18" text-anchor="middle" class="lbl-strong lbl-halo">clip ${r.clip_id}</text><text x="${(m.l + w - m.r) / 2}" y="${hh - 2}" text-anchor="middle">how much the pitch moves, all 21 clips (semitones)</text>`;
+  sa.innerHTML = sb; sa.setAttribute('viewBox', `0 0 ${w} ${hh}`);
+  const flatter = all.filter(([k, v]) => k !== r.clip_id && v <= c.sd_st).length;
+  let note = `This shows the voice, not the tones. Pitch in a sentence also moves with emphasis, with the end of a phrase and with the sounds around it, so a written tone mark cannot be read off this line, and nothing here checks whether the model's marks follow the pitch. ${flatter} of the other 20 clips move less than this one.`;
+  if (r.clip_id === '09') note = `This clip was read to sound flat. Its pitch moves by ${c.sd_st.toFixed(2)} semitones against ${PITCH.clips['08'].sd_st.toFixed(2)} for clip 08, and ${flatter} other clips move as little or less. So the audio supports "flatter than clip 08", not "no tone". The reference has no tone marks and the model wrote ${r.tone_p}; with no listening test, whether any tone was spoken cannot be settled from this.`;
+  else if (r.clip_id === '06') note = `This clip reads the four written patterns of <span class="mono">akwa</span>, three times each. An earlier check of this clip did not find four clearly different pitch shapes, so it cannot show that the four were spoken apart. ` + note;
+  else if (r.clip_id === '08') note = `This clip was written to be dense with tone marks. The middle 90% of its pitch spans ${c.range_st.toFixed(1)} semitones, the widest of all 21 clips. ` + note;
+  if (far) note += ` ${far} point${far > 1 ? 's' : ''} beyond an octave ${far > 1 ? 'are' : 'is'} drawn at the edge; lone points that far out are usually the tracker jumping an octave.`;
+  $('pitchNote').innerHTML = note;
+}
+function movePitchCursor() {
+  const a = $('clipAudio'), cur = $('pitchCur');
+  if (!cur || !pitchSx) return;
+  cur.setAttribute('opacity', a.currentTime > 0 ? '1' : '0');
+  const px = pitchSx.x(Math.min(pitchDur, a.currentTime)); cur.setAttribute('x1', px); cur.setAttribute('x2', px);
+  if (!a.paused) requestAnimationFrame(movePitchCursor);
+}
+
 function drawClip() {
   const r = ROWS.find((x) => x.id === cur) || ROWS[0];
   $('clipList').querySelectorAll('.clip').forEach((b) => b.setAttribute('aria-current', String(+b.dataset.i === r.id)));
@@ -545,6 +609,7 @@ function drawClip() {
   else note = `Output has at least as many ${famLbl} as the reference${fc.H ? ` (${fc.H} extra)` : ''}. Check position alignment below.`;
   $('clipNote').innerHTML = `<div class="sqrow">${sq(fc.E, 'var(--c-b)')}${fc.E ? '' : '<span class="small">none in reference</span>'}</div><div class="sqrow">${sq(Math.min(fc.P, fc.E), 'var(--c-b)')}${sq(fc.H, 'var(--c-c)')}</div>` + note;
 
+  drawPitch(r);
   const a = alignRowDetailed(r, hl, 'aware');
   $('clipAlFam').textContent = famLbl;
   $('clipAmb').innerHTML = r.n_opt === 1 ? 'optimal alignment: <b>unique (1)</b>' : `optimal alignments: <b>${r.n_opt}</b> (tie-break sensitive)`;
