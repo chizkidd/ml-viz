@@ -91,4 +91,24 @@ assert.deepStrictEqual([vi.expected, vi.correct, vi.wrong, vi.missing], [4, 1, 1
 assert.strictEqual(ig.scoreOwn(ig.OWN_VI[0], ig.OWN_VI[0].normalize('NFD'), 'any').a.correct, 4, 'Unicode form must not matter');
 const none = ig.scoreOwn('', '', 'any'); assert.strictEqual(none.a.expected, 0); assert.strictEqual(none.pairs.length, 0);
 
+// 4. Pitch from extract_pitch.py: every clip present, the decoding round-trips, and the study's own F0 figures come back
+const PITCH = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'pitch.json'), 'utf8'));
+const PABC = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
+assert.deepStrictEqual(Object.keys(PITCH.clips).sort(), payload.rows.map((r) => r.clip_id).sort());
+for (const [id, c] of Object.entries(PITCH.clips)) {
+  assert.strictEqual(c.f0.length, 2 * c.frames);
+  const v = []; for (let i = 0; i < c.f0.length; i += 2) if (c.f0[i] !== '.') v.push(PITCH.lo + PITCH.step * (64 * PABC.indexOf(c.f0[i]) + PABC.indexOf(c.f0[i + 1])));
+  assert.strictEqual(v.length, c.voiced, `clip ${id} voiced frames`);
+  const m = v.reduce((s, x) => s + x, 0) / v.length, sd = Math.sqrt(v.reduce((s, x) => s + (x - m) ** 2, 0) / v.length);
+  assert(Math.abs(sd - c.sd_st) <= 0.011, `clip ${id}: decoded spread ${sd} vs ${c.sd_st}`);
+  const dur = payload.rows.find((r) => r.clip_id === id).dur_s; assert(Math.abs(c.frames * PITCH.dt - dur) < 0.1, `clip ${id} length`);
+}
+// the public page's wording: clip 09 flatter than clip 08 (SD 1.59 vs 2.71 st, middle-90% span 5.6 vs 9.7), and not the flattest clip
+assert.deepStrictEqual([PITCH.clips['09'].sd_st, PITCH.clips['08'].sd_st, PITCH.clips['09'].range_st, PITCH.clips['08'].range_st], [1.59, 2.71, 5.6, 9.7]);
+assert(Object.values(PITCH.clips).filter((c) => c.sd_st <= 1.59).length >= 6, 'many other clips are as flat as clip 09');
+assert(html.includes('1.59 vs 2.71'), 'the limits list quotes the same figures');
+assert(!html.includes('/*__PITCH__*/'));
+// the clip 08 note says its middle-90% span is the widest of all 21
+assert.strictEqual(Object.keys(PITCH.clips).reduce((a, b) => (PITCH.clips[b].range_st > PITCH.clips[a].range_st ? b : a)), '08');
+
 console.log('igbo-tone-loss tests: OK (0/32 headline + exact DP support=169 + LOO + 21 audio clips verified)');
