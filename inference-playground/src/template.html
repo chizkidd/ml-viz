@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Inference Playground</title>
-<meta name="description" content="Play with continuous batching, paged KV cache, the decode roofline, KV crossover, and engine-vs-vLLM numbers measured on a Tesla T4.">
+<meta name="description" content="Play with continuous batching, paged KV cache, the decode roofline, KV crossover, chunked prefill, prefix caching, preemption, and engine-vs-vLLM numbers measured on a Tesla T4.">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Inference Playground — ml-viz">
 <meta property="og:description" content="Interactive LLM serving explainer: continuous batching, paged KV cache, decode roofline, and measured Tesla T4 benchmarks from mini-vllm.">
@@ -22,6 +22,7 @@
   .gantt-wrap svg { min-width: 680px; }
   .scrub { display: flex; align-items: center; gap: var(--s-3); }
   .scrub input { flex: 1; }
+  #ssTable :is(th, td):nth-child(2) { text-align: left; }
   .tt { font: var(--t-xs) var(--mono); color: var(--muted); min-width: 7ch; text-align: right; }
   .pool-row-label { font: 600 var(--t-xs) var(--sans); fill: var(--ink); }
   details.cal { margin-top: var(--s-3); }
@@ -47,6 +48,7 @@
     <button class="tab" role="tab" aria-selected="false" data-p="p2">2. KV cache memory</button>
     <button class="tab" role="tab" aria-selected="false" data-p="p3">3. Decode roofline</button>
     <button class="tab" role="tab" aria-selected="false" data-p="p4">4. Engine vs vLLM</button>
+    <button class="tab" role="tab" aria-selected="false" data-p="p5">5. Smarter scheduling</button>
   </div>
 
   <!-- ============ 1. BATCHING ============ -->
@@ -192,17 +194,17 @@
   <!-- ============ 4. ENGINE VS VLLM ============ -->
   <section class="panel" id="p4" hidden>
     <div class="card">
-      <h2>Closing the gap: Stage 12 &rarr; 13 &rarr; 14 vs vLLM <span class="badge measured">measured</span></h2>
-      <div class="small">Tesla T4, same 64-request mixed trace replayed over HTTP. Stage 12 introduced the engine; Stage 13 folded GQA heads (moving 29% of attention bytes), refined buckets, and added eager fallback; Stage 14 replaced the gather copy with an in-place Triton paged-attention kernel.</div>
+      <h2>Closing the gap: Stages 12 to 15 vs vLLM <span class="badge measured">measured</span></h2>
+      <div class="small">Tesla T4, same 64-request mixed trace replayed over HTTP. Stage 12 introduced the engine; Stage 13 folded GQA heads (moving 29% of attention bytes), refined buckets, and added eager fallback; Stage 14 replaced the gather copy with an in-place Triton paged-attention kernel; Stage 15 tuned that kernel and split long rows across parallel workers.</div>
       <div class="controls">
         <div class="ctl"><label>Model</label><div class="seg" id="segSize"><button data-v="0.5B" aria-pressed="false">Qwen2.5 0.5B</button><button data-v="1.5B" aria-pressed="true">Qwen2.5 1.5B</button></div></div>
         <div class="ctl"><label>Metric</label><div class="seg" id="segMetric"><button data-v="tpot" aria-pressed="true">Time per token</button><button data-v="ttft" aria-pressed="false">Time to first token</button><button data-v="good" aria-pressed="false">Goodput</button></div></div>
         <div class="ctl"><label>Scale</label><div class="seg" id="segScale"><button data-v="log" aria-pressed="true">log</button><button data-v="lin" aria-pressed="false">linear</button></div></div>
-        <div class="ctl"><label>Series</label><div class="seg" id="segHf"><button data-v="eng" aria-pressed="true">Stages 12–14 vs vLLM</button><button data-v="all" aria-pressed="false">+ HF baselines</button></div></div>
+        <div class="ctl"><label>Series</label><div class="seg" id="segHf"><button data-v="eng" aria-pressed="true">Stages 12–15 vs vLLM</button><button data-v="all" aria-pressed="false">+ HF baselines</button></div></div>
         <div class="ctl"><label>GPU target</label><div class="seg" id="segGpu"><button data-v="t4" aria-pressed="true">Tesla T4 (measured)</button><button data-v="next" aria-pressed="false">A100 / H100 (planned)</button></div></div>
       </div>
       <div class="callout" id="gpuNextNote" hidden><b>Cross-GPU phase (planned):</b> Controlled A100 and H100 runs against vLLM are the next benchmark phase in <a href="https://github.com/chizkidd/mini-vllm#next-cross-gpu-inference-benchmarks" target="_blank" rel="noopener">mini-vllm</a>. See Tab 3's analytical ridge-point table for pre-benchmark predictions; T4 measurements remain plotted below.</div>
-      <svg class="chart" id="vChart" role="img" aria-label="Engine Stages 12 to 14 vs vLLM across arrival rates"></svg>
+      <svg class="chart" id="vChart" role="img" aria-label="Engine Stages 12 to 15 vs vLLM across arrival rates"></svg>
       <div class="legend" id="vLegend"></div>
       <div class="callout" id="vNote"></div>
       <div style="overflow-x:auto"><table class="t" id="vTable"></table></div>
@@ -218,9 +220,9 @@
         <div class="row-head">
           <div><h2>Ablations at 8 req/s <span class="badge measured">measured</span></h2>
             <div class="small" id="ablSub">In-process median TPOT (ms) at 8 req/s on the selected model size. Lower is better.</div></div>
-          <div class="seg" id="segAbl"><button data-v="s13" aria-pressed="true">Stage 13 levers</button><button data-v="s14" aria-pressed="false">Stage 14 kernels</button></div>
+          <div class="seg" id="segAbl"><button data-v="s13" aria-pressed="true">Stage 13 levers</button><button data-v="s14" aria-pressed="false">Stage 14 kernels</button><button data-v="s15" aria-pressed="false">Stage 15 kernels</button></div>
         </div>
-        <svg class="chart" id="vAbl" role="img" aria-label="Stage 13 and 14 ablations at 8 req/s"></svg>
+        <svg class="chart" id="vAbl" role="img" aria-label="Stage 13, 14 and 15 ablations at 8 req/s"></svg>
         <div class="callout" id="ablNote"></div>
       </div>
     </div>
@@ -231,7 +233,59 @@
       <div class="card"><h2>Capacity (90% SLO attainment) <span class="badge measured">measured</span></h2>
         <div class="small" id="capSub"></div>
         <div style="overflow-x:auto"><table class="t" id="capTable"></table></div>
-        <div class="small">Highest tested arrival rate where &ge;90% of requests met latency targets. Sweep stopped at 8 req/s ("8+" means did not break yet). Stages 13 and 14 raised 1.5B capacity from 2 req/s to 8+ req/s (100% SLO in Stage 14).</div></div>
+        <div class="small">Highest tested arrival rate where &ge;90% of requests met latency targets. Sweep stopped at 8 req/s ("8+" means did not break yet). Stages 13 to 15 raised 1.5B capacity from 2 req/s to 8+ req/s (100% SLO in Stages 14 and 15).</div></div>
+    </div>
+  </section>
+
+  <!-- ============ 5. SCHEDULING ============ -->
+  <section class="panel" id="p5" hidden>
+    <div class="card">
+      <h2>Cut long prompts into pieces <span class="badge measured">measured</span></h2>
+      <div class="small">Reading a long prompt in one go freezes every reply that is already streaming. Stage 16 reads it in pieces and lets the other replies produce a token between pieces (chunked prefill). 40 requests on a Tesla T4, prompts up to 2,048 tokens.</div>
+      <div class="controls">
+        <div class="ctl"><label>Model</label><div class="seg" id="ckSize"><button data-v="0.5B" aria-pressed="false">Qwen2.5 0.5B</button><button data-v="1.5B" aria-pressed="true">Qwen2.5 1.5B</button></div></div>
+        <div class="ctl"><label>Arrival rate (req/s)</label><div class="seg" id="ckRate"><button data-v="0.5" aria-pressed="false">0.5</button><button data-v="1" aria-pressed="false">1</button><button data-v="2" aria-pressed="false">2</button><button data-v="3" aria-pressed="true">3</button></div></div>
+      </div>
+      <div class="split">
+        <svg class="chart" id="ckStall" role="img" aria-label="Longest pause between two tokens by piece size"></svg>
+        <svg class="chart" id="ckGood" role="img" aria-label="Goodput by piece size"></svg>
+      </div>
+      <div class="legend"><span><i style="background:var(--c-a)"></i>whole prompt at once</span><span><i style="background:var(--c-b)"></i>in pieces (size in tokens below each bar)</span></div>
+      <div class="callout" id="ckNote"></div>
+      <div class="small">Goodput counts only tokens from requests that met the target: here, first token within 4 s and at most 100 ms per token.</div>
+    </div>
+    <div class="mt card">
+      <h2>Reuse a shared opening <span class="badge measured">measured</span></h2>
+      <div class="small">Many requests start with the same long text, such as a system prompt. Stage 17 keeps the cache blocks for that text and reuses them (prefix caching). 40 requests, prompts of about 1,150 tokens, with two shared openings between them.</div>
+      <div class="controls">
+        <div class="ctl"><label>Model (left chart)</label><div class="seg" id="pxSize"><button data-v="0.5B" aria-pressed="false">Qwen2.5 0.5B</button><button data-v="1.5B" aria-pressed="true">Qwen2.5 1.5B</button></div></div>
+      </div>
+      <div class="split">
+        <div><h3>Wait for the first token</h3><svg class="chart" id="pxTtft" role="img" aria-label="Median time to first token with and without a prefix cache"></svg></div>
+        <div><h3>When memory is short (1.5B, 4 req/s)</h3><svg class="chart" id="pxPool" role="img" aria-label="Goodput by pool size with and without a prefix cache"></svg></div>
+      </div>
+      <div class="legend"><span><i style="background:var(--c-a)"></i>no prefix cache</span><span><i style="background:var(--c-b)"></i>prefix cache</span><span><i style="background:var(--c-c)"></i>prefix cache + pieces of 256</span></div>
+      <div class="callout" id="pxNote"></div>
+      <div class="small">One block holds the cache for 16 tokens. This traffic is built to share text. Requests that share nothing got no benefit, and no measurable slowdown.</div>
+    </div>
+    <div class="mt card">
+      <h2>Take memory only when it is needed <span class="badge measured">measured</span></h2>
+      <div class="small">Reserving cache for the longest possible reply leaves much of it empty. Stage 18 hands out blocks as a reply grows. If the pool runs out, it pauses the newest request, frees its blocks, and recomputes them later (preemption).</div>
+      <div class="controls">
+        <div class="ctl"><label>Replies</label><div class="seg" id="lzMode"><button data-v="full" aria-pressed="true">Run to their limit</button><button data-v="early" aria-pressed="false">Stop early</button></div></div>
+        <div class="ctl" id="lzSizeCtl"><label>Model</label><div class="seg" id="lzSize"><button data-v="0.5B" aria-pressed="false">Qwen2.5 0.5B</button><button data-v="1.5B" aria-pressed="true">Qwen2.5 1.5B</button></div></div>
+      </div>
+      <div class="small" id="lzSub"></div>
+      <svg class="chart" style="max-width:720px" id="lzGood" role="img" aria-label="Goodput by pool size, reserving first or taking blocks as needed"></svg>
+      <div class="legend"><span><i style="background:var(--c-a)"></i>reserve everything first</span><span><i style="background:var(--c-b)"></i>take blocks as needed</span></div>
+      <div class="callout" id="lzNote"></div>
+      <div class="tbl-wrap"><table class="t" id="lzTable"></table></div>
+    </div>
+    <div class="mt card">
+      <h2>The same three tests against vLLM <span class="badge measured">measured</span></h2>
+      <div class="small">Qwen2.5 1.5B at the highest rate of each test, over HTTP. Within each test, both engines ran one after the other in the same session.</div>
+      <div class="tbl-wrap"><table class="t" id="ssTable"></table></div>
+      <div class="callout"><b>Read these with care.</b> Each row is one run on one T4. In the long-prompt test vLLM had its prefix cache on and had already seen the prompts at lower rates, which favours it. In the memory test vLLM would not start with the small pool of 128 blocks, so it ran with its normal larger pool, which also favours it. In the shared-text test mini-vllm came out ahead, but that may not hold on newer GPUs: vLLM has a faster attention kernel that a T4 cannot run. That explanation has not been tested.</div>
     </div>
   </section>
 
@@ -240,9 +294,9 @@
   <section class="src" aria-labelledby="srcH">
     <h2 id="srcH">Where this came from</h2>
     <dl>
-      <dt>Data</dt><dd>Stages 1 to 5, 12 to 14 and the vLLM comparison in <a href="https://github.com/chizkidd/mini-vllm/tree/f72ebfa/results" target="_blank" rel="noopener">mini-vllm at <span class="mono">f72ebfa</span></a>, 31 October 2026.</dd>
+      <dt>Data</dt><dd>Stages 1 to 5, 12 to 18 and the vLLM comparisons in <a href="https://github.com/chizkidd/mini-vllm/tree/9303149/results" target="_blank" rel="noopener">mini-vllm at <span class="mono">9303149</span></a>, 31 December 2026.</dd>
       <dt>Hardware</dt><dd>One Tesla T4.</dd>
-      <dt>Runs</dt><dd>Most serving tests send 64 requests, once per setting, so small gaps may be noise. Single-request times come from 6 runs.</dd>
+      <dt>Runs</dt><dd>Most serving tests send 64 requests (36 or 40 in Stages 16 to 18), once per setting, so small gaps may be noise. Single-request times come from 6 runs.</dd>
       <dt>Check</dt><dd><a href="https://github.com/chizkidd/ml-viz/blob/main/inference-playground/extract_data.py" target="_blank" rel="noopener">The extraction script</a> on that commit gives this page's data exactly. <a href="https://github.com/chizkidd/ml-viz/blob/main/inference-playground/tests/test_sim.js" target="_blank" rel="noopener">See the tests.</a></dd>
     </dl>
   </section>
@@ -578,7 +632,7 @@ function drawGpuPred(c) {
     const bud = g.mem * 1e9 * 0.9 - c.Wbytes, maxS = bud > 0 ? Math.floor(bud / c.kvSeq) : 0;
     const b1 = maxS >= 1 ? Math.min(1 / ((c.Wbytes + c.kvSeq) / bw), peak / c.flopTok) : 0;
     const comp = peak / c.flopTok;
-    const status = k.startsWith('T4') ? 'measured (14 stages)' : 'planned (next phase)';
+    const status = k.startsWith('T4') ? 'measured (18 stages)' : 'planned (next phase)';
     t += `<tr><td>${k.replace(', as measured', '')}</td><td>${fmt(g.bw, 0)} GB/s</td><td>${fmt(g.tf, 0)} TF</td><td>${fmt(ridge, 0)}</td><td>${maxS > 0 ? fmt(maxS, 0) : 'OOM'}</td><td>${b1 > 0 ? fmt(b1, 0) + ' tok/s' : 'OOM'}</td><td>${fmt(comp, 0)} tok/s</td><td class="small">${status}</td></tr>`;
   });
   $('gpuPredTable').innerHTML = t;
@@ -600,7 +654,7 @@ function drawXover() {
 }
 
 /* =====================================================================
-   4. ENGINE VS VLLM (STAGES 12 -> 13 -> 14)
+   4. ENGINE VS VLLM (STAGES 12 -> 15)
    ===================================================================== */
 let vSize = '1.5B', vMetric = 'tpot', vLog = true, vHf = 'eng', vAbl = 's13';
 function initVs() {
@@ -621,7 +675,8 @@ const MET = {
 function httpSeries() {
   const base = [
     { name: 'vLLM', color: 'var(--c-c)', rows: D.vllm_load.filter((x) => x.system === 'vLLM' && x.size === vSize) },
-    { name: 'Stage 14 (in-place)', color: 'var(--c-b)', rows: D.s14_http.filter((x) => x.size === vSize) },
+    { name: 'Stage 15 (tuned)', color: 'var(--c-b)', rows: D.s15_http.filter((x) => x.size === vSize) },
+    { name: 'Stage 14 (in-place)', color: 'var(--ink)', dash: '8 3', rows: D.s14_http.filter((x) => x.size === vSize) },
     { name: 'Stage 13 (folded GQA)', color: 'var(--c-d)', dash: '5 3', rows: D.s13_http.filter((x) => x.size === vSize) },
     { name: 'Stage 12 (gather)', color: 'var(--c-a)', dash: '3 3', rows: D.vllm_load.filter((x) => x.system === 'engine graph (HTTP)' && x.size === vSize) },
   ];
@@ -653,8 +708,9 @@ function drawVs() {
   const s12_8 = D.vllm_load.find((x) => x.system === 'engine graph (HTTP)' && x.size === vSize && x.rate === 8);
   const s13_8 = D.s13_http.find((x) => x.size === vSize && x.rate === 8);
   const s14_8 = D.s14_http.find((x) => x.size === vSize && x.rate === 8);
+  const s15_8 = D.s15_http.find((x) => x.size === vSize && x.rate === 8);
   const v8 = D.vllm_load.find((x) => x.system === 'vLLM' && x.size === vSize && x.rate === 8);
-  $('vNote').innerHTML = `At <b>8 req/s (${vSize})</b>, HTTP median TPOT drops from <b>${fmt(s12_8.tpot_p50_ms, 1)} ms</b> (Stage 12 gather) &rarr; <b>${fmt(s13_8.tpot_p50_ms, 1)} ms</b> (Stage 13 folded GQA + fine buckets) &rarr; <b>${fmt(s14_8.tpot_p50_ms, 1)} ms</b> (Stage 14 in-place Triton paged kernel, <b>${fmt(s14_8.goodput_tok_s, 0)} tok/s</b>, <b>${fmt(s14_8.slo_attainment * 100, 0)}% SLO</b>) against vLLM's <b>${fmt(v8.tpot_p50_ms, 1)} ms</b> (separate session) — shrinking the gap from <b>${fmt(s12_8.tpot_p50_ms / v8.tpot_p50_ms, 1)}x</b> to <b>${fmt(s14_8.tpot_p50_ms / v8.tpot_p50_ms, 1)}x</b>.`;
+  $('vNote').innerHTML = `At <b>8 req/s (${vSize})</b>, HTTP median TPOT drops from <b>${fmt(s12_8.tpot_p50_ms, 1)} ms</b> (Stage 12 gather) &rarr; <b>${fmt(s13_8.tpot_p50_ms, 1)} ms</b> (Stage 13 folded GQA + fine buckets) &rarr; <b>${fmt(s14_8.tpot_p50_ms, 1)} ms</b> (Stage 14 in-place kernel) &rarr; <b>${fmt(s15_8.tpot_p50_ms, 1)} ms</b> (Stage 15 tuned kernel, <b>${fmt(s15_8.goodput_tok_s, 0)} tok/s</b>, <b>${fmt(s15_8.slo_attainment * 100, 0)}% SLO</b>) against vLLM's <b>${fmt(v8.tpot_p50_ms, 1)} ms</b>. The gap shrinks from <b>${fmt(s12_8.tpot_p50_ms / v8.tpot_p50_ms, 1)}x</b> to <b>${fmt(s15_8.tpot_p50_ms / v8.tpot_p50_ms, 1)}x</b>.<br><b>Two cautions.</b> vLLM and each stage ran in separate sessions, so trust the shapes more than small gaps. vLLM also saw the same prompts at every rate with its prefix cache on, which lowers its time to first token from the second rate on and may lower its time per token.`;
 }
 function drawModes() {
   if (!D.s12_modes) return;
@@ -669,10 +725,10 @@ function drawModes() {
   bars($('vModes'), groups, { w: 500, h: 225, fmtV: (v) => fmt(v, 1), yTitle: 'median TPOT (ms)' });
 }
 function drawAbl() {
-  const rows = (vAbl === 's13' ? D.s13_ablation : D.s14_ablation).filter((r) => r.size === vSize);
+  const rows = D[vAbl + '_ablation'].filter((r) => r.size === vSize);
   const groups = rows.map((r) => ({
     label: r.variant,
-    bars: [{ name: r.system, v: r.tpot_p50_ms, color: r.variant === 'V6' || r.variant === 'K4' || r.variant === 'K1' ? 'var(--c-b)' : (r.variant === 'V1' || r.variant === 'B0' ? 'var(--c-a)' : 'var(--c-c)') }],
+    bars: [{ name: r.system, v: r.tpot_p50_ms, color: ['V6', 'K4', 'K1', 'F4'].includes(r.variant) ? 'var(--c-b)' : (r.variant === 'V1' || r.variant === 'B0' ? 'var(--c-a)' : 'var(--c-c)') }],
   }));
   bars($('vAbl'), groups, { w: 500, h: 220, fmtV: (v) => fmt(v, 0), yTitle: 'median TPOT at 8 req/s (ms)' });
   if (vAbl === 's13') {
@@ -680,6 +736,9 @@ function drawAbl() {
     $('ablNote').innerHTML = v1 && v3 && v6
       ? `<b>Stage 13 (${vSize}):</b> V1 expand+graph (<b>${fmt(v1.tpot_p50_ms, 0)} ms</b>) &rarr; V3 fold GQA (<b>${fmt(v3.tpot_p50_ms, 0)} ms</b>, moving 29% of attention bytes) &rarr; V6 all three levers (<b>${fmt(v6.tpot_p50_ms, 0)} ms</b>). Folding delivered the lion's share of the win.`
       : '';
+  } else if (vAbl === 's15') {
+    const v = (k) => `<b>${fmt(rows.find((r) => r.variant === k).tpot_p50_ms, 0)} ms</b>`;
+    $('ablNote').innerHTML = `<b>Stage 15 (${vSize}):</b> B0 Stage 12 baseline (${v('B0')}) &rarr; S14 best Stage 14 kernel (${v('S14')}) &rarr; F4 tuned (${v('F4')}). F1 and F2 always use the kernels that split a row's blocks across parallel workers, F3 picks a kernel by a simple rule, and F4 picks from a table timed on this GPU.`;
   } else {
     const b0 = rows.find((r) => r.variant === 'B0'), k0 = rows.find((r) => r.variant === 'K0'), best = rows.reduce((a, r) => (r.tpot_p50_ms < a.tpot_p50_ms ? r : a), rows[0]);
     $('ablNote').innerHTML = b0 && k0 && best
@@ -703,6 +762,7 @@ function drawCap() {
   const cellVC = (sys, sz) => { const r = D.capacity.find((x) => x.system === sys && x.size === sz); return r && r.capacity_req_s != null ? (r.capacity_req_s >= 8 ? '8+ req/s' : fmt(r.capacity_req_s, 0) + ' req/s') : 'under 1 req/s'; };
   const rows = [
     ['vLLM', cellVC('vLLM', '0.5B'), cellVC('vLLM', '1.5B')],
+    ['mini-vllm Stage 15 (tuned)', capOf(D.s15_http.filter((r) => r.size === '0.5B')), capOf(D.s15_http.filter((r) => r.size === '1.5B'))],
     ['mini-vllm Stage 14 (in-place)', capOf(D.s14_http.filter((r) => r.size === '0.5B')), capOf(D.s14_http.filter((r) => r.size === '1.5B'))],
     ['mini-vllm Stage 13 (folded GQA)', capOf(D.s13_http.filter((r) => r.size === '0.5B')), capOf(D.s13_http.filter((r) => r.size === '1.5B'))],
     ['mini-vllm Stage 12 (gather)', cellVC('engine graph (HTTP)', '0.5B'), cellVC('engine graph (HTTP)', '1.5B')],
@@ -712,13 +772,72 @@ function drawCap() {
   $('capTable').innerHTML = '<tr><th>system</th><th>0.5B</th><th>1.5B</th></tr>' + rows.map((r) => `<tr><td>${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td></tr>`).join('');
 }
 
+/* =====================================================================
+   5. SMARTER SCHEDULING (STAGES 16 -> 18)
+   ===================================================================== */
+let cSize = '1.5B', cRate = 3, xSize = '1.5B', lMode = 'full', lSize = '1.5B';
+const pct = (v) => fmt(v * 100, 0) + '%', secs = (s) => (s < 1 ? fmt(s * 1000, 0) + ' ms' : fmt(s, 1) + ' s');
+const table = (id, head, rows) => { $(id).innerHTML = `<tr>${head.map((h) => `<th>${h}</th>`).join('')}</tr>` + rows.map((r) => `<tr>${r.map((c) => `<td>${c}</td>`).join('')}</tr>`).join(''); };
+function initSched() {
+  seg('ckSize', (v) => { cSize = v; drawChunk(); });
+  seg('ckRate', (v) => { cRate = +v; drawChunk(); });
+  seg('pxSize', (v) => { xSize = v; drawPrefix(); });
+  seg('lzMode', (v) => { lMode = v; drawLazy(); });
+  seg('lzSize', (v) => { lSize = v; drawLazy(); });
+  drawChunk(); drawPrefix(); drawLazy(); drawSameSession();
+}
+function drawChunk() {
+  const rows = D.chunk.filter((r) => r.size === cSize && r.rate === cRate), name = (r) => (r.chunk_size ? String(r.chunk_size) : 'whole');
+  const draw = (id, f, yTitle, fmtV) => bars($(id), rows.map((r) => ({ label: name(r), bars: [{ name: '', v: f(r), color: r.chunk_size ? 'var(--c-b)' : 'var(--c-a)' }] })), { w: 480, h: 230, top: 26, yTitle, fmtV });
+  draw('ckStall', (r) => r.stall_max_ms, 'longest pause between two tokens (ms)', (v) => fmt(v, 0));
+  draw('ckGood', (r) => r.goodput_tok_s, 'goodput (tokens per second)', (v) => fmt(v, 0));
+  const whole = rows.find((r) => !r.chunk_size), by = (c) => rows.find((r) => r.chunk_size === c), c = by(cSize === '1.5B' ? 256 : 512), tiny = by(64);
+  $('ckNote').innerHTML = `Pieces of <b>${c.chunk_size}</b> tokens cut the longest pause from <b>${fmt(whole.stall_max_ms, 0)} ms</b> to <b>${fmt(c.stall_max_ms, 0)} ms</b>. The price is a later first token, <b>${secs(whole.ttft_p50_s)}</b> to <b>${secs(c.ttft_p50_s)}</b> at the median. ` +
+    (tiny.slo_attainment < 0.9 ? `Pieces of 64 are too small: each one has a fixed start-up cost, requests queue up, and only <b>${pct(tiny.slo_attainment)}</b> meet the target.` : `At this rate even pieces of 64 meet the target, but the first token takes <b>${secs(tiny.ttft_p50_s)}</b>.`);
+}
+const PX = { P0: ['no prefix cache', 'var(--c-a)'], P1: ['prefix cache', 'var(--c-b)'], P2: ['prefix cache + pieces of 256', 'var(--c-c)'] };
+function drawPrefix() {
+  const at = (v, rate) => D.prefix.find((r) => r.size === xSize && r.rate === rate && r.variant === v);
+  bars($('pxTtft'), [1, 2, 4].map((rate) => ({ label: `${rate} req/s`, bars: Object.keys(PX).map((v) => ({ name: PX[v][0], v: at(v, rate).ttft_p50_s * 1000, color: PX[v][1] })) })), { w: 480, h: 230, top: 26, yTitle: 'median time to first token (ms)' });
+  const pools = [...new Set(D.prefix_pool.map((r) => r.num_blocks))], pool = (v, n) => D.prefix_pool.find((r) => r.variant === v && r.num_blocks === n);
+  bars($('pxPool'), pools.map((n) => ({ label: `${n} blocks`, bars: ['P0', 'P1'].map((v) => ({ name: PX[v][0], v: pool(v, n).goodput_tok_s, color: PX[v][1] })) })), { w: 480, h: 230, top: 26, yTitle: 'goodput (tokens per second)' });
+  const a = at('P0', 4), b = at('P1', 4), c = at('P2', 4), n = 256;
+  $('pxNote').innerHTML = `At 4 req/s on ${xSize}, <b>${pct(b.prefix_hit_rate)}</b> of prompt tokens were already cached, and the median first token came after <b>${secs(b.ttft_p50_s)}</b> instead of <b>${secs(a.ttft_p50_s)}</b>. Adding pieces of 256 also cut the longest pause from <b>${fmt(b.stall_max_ms, 0)} ms</b> to <b>${fmt(c.stall_max_ms, 0)} ms</b>. ` +
+    `Sharing also saves memory: with only ${n} blocks, 1.5B goodput went from <b>${fmt(pool('P0', n).goodput_tok_s, 0)}</b> to <b>${fmt(pool('P1', n).goodput_tok_s, 0)} tok/s</b>.`;
+}
+function drawLazy() {
+  $('lzSizeCtl').style.display = lMode === 'full' ? 'none' : '';
+  const size = lMode === 'full' ? '1.5B' : lSize, all = D.lazy_pool[lMode].filter((r) => r.size === size), pools = [...new Set(all.map((r) => r.num_blocks))];
+  const at = (v, n) => all.find((r) => r.variant === v && r.num_blocks === n);
+  const early = Math.round(at('E1', pools[0]).mean_out_tokens || 0);
+  $('lzSub').textContent = lMode === 'full' ? 'Qwen2.5 1.5B, 36 requests at 1.5 req/s. Every reply runs to its full limit, so this is the harder case for taking blocks late.'
+    : `Qwen2.5 ${size}, 36 requests at 4 req/s. Each request asks for up to 512 tokens, but replies stop after about ${early} on average.`;
+  bars($('lzGood'), pools.map((n) => ({ label: `${n} blocks`, bars: [['E0', 'reserve everything first', 'var(--c-a)'], ['E1', 'take blocks as needed', 'var(--c-b)']].map(([v, name, color]) => ({ name, v: at(v, n).goodput_tok_s, color })) })), { w: 720, h: 260, top: 26, yTitle: 'goodput (tokens per second)' });
+  table('lzTable', ['pool (blocks)', 'met target, reserve first', 'met target, as needed', 'most at once, reserve first', 'most at once, as needed', 'pauses', 'time spent redoing work', 'longest pause, as needed'],
+    pools.map((n) => { const a = at('E0', n), b = at('E1', n); return [n, pct(a.slo_attainment), pct(b.slo_attainment), a.batch_max, b.batch_max, b.preemptions, fmt(b.recompute_share * 100, 1) + '%', secs(b.stall_max_ms / 1000)]; }));
+  const n = pools[lMode === 'full' ? 1 : 0], a = at('E0', n), b = at('E1', n);
+  $('lzNote').innerHTML = `With ${n} blocks, taking blocks as needed raised goodput from <b>${fmt(a.goodput_tok_s, 0)}</b> to <b>${fmt(b.goodput_tok_s, 0)} tok/s</b> and ran up to <b>${b.batch_max}</b> requests at once instead of <b>${a.batch_max}</b>. The cost falls on the requests that get paused: the longest gap in one reply was <b>${secs(b.stall_max_ms / 1000)}</b>, against <b>${secs(a.stall_max_ms / 1000)}</b>.`;
+}
+function drawSameSession() {
+  const names = {
+    chunk: ['Long prompts', { minivllm_u0: 'mini-vllm, whole prompts', minivllm_chunked: 'mini-vllm, pieces of 256', vllm_default: 'vLLM' }],
+    prefix: ['Shared opening text', { minivllm_nopc: 'mini-vllm, no prefix cache', minivllm_prefix: 'mini-vllm, prefix cache', vllm_nopc: 'vLLM, no prefix cache', vllm_prefix: 'vLLM, prefix cache' }],
+    lazy: ['Little memory', { minivllm_upfront: 'mini-vllm, reserve first', minivllm_preempt: 'mini-vllm, as needed', vllm: 'vLLM, its normal larger pool' }],
+  };
+  const rows = Object.entries(names).flatMap(([k, [test, sys]]) => Object.entries(sys).map(([v, name], i) => {
+    const r = D.same_session[k].find((x) => x.variant === v);
+    return [i ? '' : `<b>${test}</b>, ${r.rate} req/s`, name, secs(r.ttft_p50_s), fmt(r.tpot_p50_ms, 0) + ' ms', fmt(r.stall_p99_ms, 0) + ' ms', fmt(r.goodput_tok_s, 0), pct(r.slo_attainment)];
+  }));
+  table('ssTable', ['test', 'system', 'first token, median', 'per token, median', 'pause, 99th pct', 'goodput (tok/s)', 'met target'], rows);
+}
+
 /* ---------- boot ---------- */
 runSims(); syncPlay(); requestAnimationFrame(loop);
-const tabInits = { p2: initKV, p3: initRoof, p4: initVs };
+const tabInits = { p2: initKV, p3: initRoof, p4: initVs, p5: initSched };
 if (window.mlViz) {
   window.mlViz.initTabs({
     tablistId: 'tabs',
-    slugs: { p1: 'batching', p2: 'kv', p3: 'roofline', p4: 'vllm' },
+    slugs: { p1: 'batching', p2: 'kv', p3: 'roofline', p4: 'vllm', p5: 'scheduling' },
     onSelect: (pid) => {
       if (pid !== 'p1') { paused = true; syncPlay(); }
       if (!rendered[pid]) { rendered[pid] = true; tabInits[pid]?.(); }
