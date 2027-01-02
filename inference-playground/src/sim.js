@@ -103,4 +103,70 @@ function summarize(items, B, makespan, maxItlMs, kvBlockedSteps) {
     laneUse: usefulLane / (B * makespan), laneHeld: heldLane / (B * makespan), maxItlMs, kvBlockedSteps };
 }
 
-if (typeof module !== 'undefined') module.exports = { CAL, stepMs, prefillMs, rng, makeTrace, simStatic, simContinuous };
+// What each bar of the ablation chart is. Wording differs by model size only where the runs did.
+// Checked against the run settings saved in mini-vllm's results/stage13.json, stage14.json and stage15.json.
+const ABLATIONS = {
+  s13: {
+    title: 'Stage 13', base: 'V1',
+    bars: (size) => ({
+      V0: 'Copied heads, eager. No graph and no levers.',
+      V1: 'Copied heads, graph. The Stage 12 engine, where this stage starts.',
+      V2: 'Shared heads, eager. Lever 1 without the graph.',
+      V3: 'Shared heads, graph. V1 plus lever 1.',
+      V4: 'Copied heads, graph, finer padding. V1 plus lever 2.',
+      V5: 'Copied heads, graph, eager fallback above 8 running requests. V1 plus lever 3.',
+      V6: size === '0.5B' ? 'V1 plus levers 1 and 2. Lever 3 was left off, because with shared heads the graph was never slower than eager here.'
+        : 'V1 plus all three levers, with the eager fallback above 16 running requests.',
+    }),
+    words: () => [
+      ['Eager or graph', 'Eager launches each GPU operation one by one. Graph records the whole step once (a CUDA graph) and replays it, which is quicker to launch but only works for fixed sizes, so smaller batches are padded up to the next size.'],
+      ['Lever 1, shared heads', 'Groups of query heads use the same cached keys and values. The old way copies them for every head. The code calls these "fold" and "expand".'],
+      ['Lever 2, finer padding', 'The fixed sizes go up by about a quarter each time instead of doubling, so less padding is processed.'],
+      ['Lever 3, eager fallback', 'Steps with many running requests go to the eager path, where the padded graph step had become slower.'],
+    ],
+    note: (ms, size) => size === '0.5B'
+      ? `Sharing heads did most of the work, but only together with the graph: V1 ${ms('V1')} to V3 ${ms('V3')}. Without the graph it changed almost nothing (V0 ${ms('V0')}, V2 ${ms('V2')}). V4 and V5 were run only on the 1.5B model.`
+      : `Sharing heads was the biggest single lever: V1 ${ms('V1')} to V3 ${ms('V3')}. Finer padding alone reached ${ms('V4')}, and the fallback alone (${ms('V5')}) only got back to plain eager (V0, ${ms('V0')}). All three together were fastest at ${ms('V6')}.`,
+  },
+  s14: {
+    title: 'Stage 14', base: 'B0',
+    bars: (size) => ({
+      B0: 'The Stage 12 engine. Gathers blocks, and copies the cached keys and values for every query head.',
+      K0: 'The best Stage 13 setup (V6). Still gathers blocks.',
+      K1: 'K0, but reads in place, with one GPU program per query head.',
+      K2: 'K0, but reads in place, with one GPU program for each group of query heads that share keys and values.',
+      K3: 'K2 with padded sizes that double, instead of finer padding.',
+      K4: 'K2 without the eager fallback, so every step uses the graph.',
+    }),
+    words: (size) => [
+      ['Gather', 'Copy a request\'s scattered cache blocks into one long array before attention reads them.'],
+      ['In place', 'A custom GPU program (a kernel) reads the blocks where they already are, with no copy.'],
+      ...(size === '0.5B' ? [] : [['Eager fallback', 'Steps with more than 16 running requests skip the recorded graph and launch operations one by one. K0 to K3 have it.']]),
+    ],
+    note: (ms, size) => size === '0.5B'
+      ? `Most of the gain was already there from Stage 13: B0 ${ms('B0')} to K0 ${ms('K0')}. Reading in place took it to ${ms('K1')}. K1, K2 and K3 are within 1 ms of each other and repeat runs differed by up to 5%, so their order means little. K4 was run only on the 1.5B model, since the 0.5B setup has no fallback to remove.`
+      : `Reading in place cut K0's ${ms('K0')} to ${ms('K1')} (K1). Dropping the fallback then gave the best result, K4 at ${ms('K4')}: once large batches were cheap in the graph, falling back to eager only slowed them down.`,
+  },
+  s15: {
+    title: 'Stage 15', base: 'B0',
+    bars: (size) => ({
+      B0: 'The Stage 12 engine. Gathers blocks, and copies the cached keys and values for every query head.',
+      S14: size === '0.5B' ? 'The Stage 14 in-place kernel with one GPU program per query head.' : 'The Stage 14 in-place kernel with one GPU program per group of query heads.',
+      F1: 'Always splits, with separate workers for each query head.',
+      F2: 'Always splits, with workers shared by each group of query heads.',
+      F3: 'Picks a kernel for each step by a fixed rule, from the number of requests and how long their caches are.',
+      F4: 'Picks like F3, but from a table of timings taken on this GPU.',
+    }),
+    words: () => [
+      ['Gather', 'Copy a request\'s scattered cache blocks into one long array before attention reads them.'],
+      ['Split', 'Share one request\'s cache blocks out between parallel workers, then combine their results. This is the idea behind Flash-Decoding, also called split-K.'],
+      ['Group of query heads', 'The query heads that use the same cached keys and values.'],
+      ['Kernel', 'The GPU program that computes attention. All bars except B0 read blocks in place.'],
+    ],
+    note: (ms, size) => size === '0.5B'
+      ? `The big drop, B0 ${ms('B0')} to S14 ${ms('S14')}, came from Stages 13 and 14. Stage 15 adds a smaller step, to ${ms('F4')} with the timed table (F4). F3 and F4 are too close to rank, because repeat runs differed by up to 3%.`
+      : `The big drop, B0 ${ms('B0')} to S14 ${ms('S14')}, came from Stages 13 and 14. Splitting took it to ${ms('F1')} (F1) and the timed table to ${ms('F4')} (F4). F1, F2 and F3 are too close to rank, because repeat runs differed by up to 3%.`,
+  },
+};
+
+if (typeof module !== 'undefined') module.exports = { CAL, stepMs, prefillMs, rng, makeTrace, simStatic, simContinuous, ABLATIONS };
